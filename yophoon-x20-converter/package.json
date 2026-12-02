@@ -1,0 +1,25 @@
+{
+  "name": "yophoon-x20-converter",
+  "version": "1.0.0",
+  "description": "Web tool Node.js quét thư mục và chuyển đổi video sang chuẩn tương thích cho máy nghe nhạc Yophoon X20",
+  "main": "src/server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "yophoon",
+    "x20",
+    "mp4",
+    "ffmpeg",
+    "video-converter"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "mupdf": "^1.28.6"
+  }
+}

@@ -1,0 +1,382 @@
+import { spawn } from 'node:child_process';
+import fs from 'node:fs/promises';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DEFAULT_PORT, PROFILES, cleanPathInput } from './config.js';
+import { checkTooling } from './ffmpeg.js';
+import { jobManager } from './jobs.js';
+import { executeMangaRename, scanMangaFolder } from './mangaRenamer.js';
+import { scanPdfTarget } from './pdfConverter.js';
+import { pdfJobManager } from './pdfJobs.js';
+import { browseDirectory, scanFolder } from './scanner.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const PUBLIC_DIR = path.resolve(__dirname, '../public');
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png'
+};
+
+function sendJson(res, statusCode, data) {
+  const payload = JSON.stringify(data);
+  res.writeHead(statusCode, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store'
+  });
+  res.end(payload);
+}
+
+async function readJsonBody(req, maxBytes = 5 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    let total = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      total += chunk.length;
+      if (total > maxBytes) {
+        reject(new Error('Dữ liệu gửi lên quá lớn'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      try {
+        const raw = Buffer.concat(chunks).toString('utf8');
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch {
+        reject(new Error('JSON không hợp lệ'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function openUrlInBrowser(url) {
+  if (process.platform === 'win32') {
+    spawn('cmd', ['/c', 'start', '', url], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  } else if (process.platform === 'darwin') {
+    spawn('open', [url], { detached: true, stdio: 'ignore' }).unref();
+  } else {
+    spawn('xdg-open', [url], { detached: true, stdio: 'ignore' }).unref();
+  }
+}
+
+async function openFolderInExplorer(targetPath) {
+  const resolved = path.resolve(cleanPathInput(targetPath));
+  const stat = await fs.stat(resolved);
+  if (!stat.isDirectory()) {
+    throw new Error('Thư mục không tồn tại');
+  }
+
+  if (process.platform === 'win32') {
+    spawn('explorer.exe', [resolved], { detached: true, stdio: 'ignore' }).unref();
+  } else if (process.platform === 'darwin') {
+    spawn('open', [resolved], { detached: true, stdio: 'ignore' }).unref();
+  } else {
+    spawn('xdg-open', [resolved], { detached: true, stdio: 'ignore' }).unref();
+  }
+}
+
+function handleJobLifecycle(req, res, manager, jobId, action) {
+  const job = manager.getJob(jobId);
+  if (!job) {
+    return sendJson(res, 404, { error: 'Không tìm thấy tiến trình chuyển đổi' });
+  }
+
+  if (req.method === 'GET' && !action) {
+    return sendJson(res, 200, manager.serializeJob(job));
+  }
+
+  if (req.method === 'POST' && action === 'cancel') {
+    return sendJson(res, 200, manager.cancelJob(jobId));
+  }
+
+  if (req.method === 'GET' && action === 'events') {
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive'
+    });
+
+    const sendEvent = (event, data) => {
+      res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    };
+
+    sendEvent('job_update', manager.serializeJob(job));
+
+    if (job.status !== 'running' && job.status !== 'cancelling') {
+      sendEvent('job_done', manager.serializeJob(job));
+      res.end();
+      return;
+    }
+
+    const listener = ({ event, data }) => {
+      sendEvent(event, data);
+      if (event === 'job_done') {
+        cleanup();
+        res.end();
+      }
+    };
+
+    const heartbeat = setInterval(() => {
+      res.write(': ping\n\n');
+    }, 15000);
+
+    const cleanup = () => {
+      clearInterval(heartbeat);
+      job.emitter.off('message', listener);
+    };
+
+    job.emitter.on('message', listener);
+    req.on('close', cleanup);
+    return;
+  }
+
+  return sendJson(res, 405, { error: 'Phương thức không được hỗ trợ' });
+}
+
+async function handleApi(req, res, urlObj) {
+  const pathname = urlObj.pathname;
+
+  if (req.method === 'GET' && pathname === '/api/health') {
+    const tooling = await checkTooling();
+    return sendJson(res, 200, {
+      ok: true,
+      tooling,
+      profiles: Object.values(PROFILES)
+    });
+  }
+
+  if (req.method === 'GET' && pathname === '/api/browse') {
+    const target = urlObj.searchParams.get('path') || '';
+    const extParam = urlObj.searchParams.get('ext') || '';
+    const extensions = extParam
+      ? extParam.split(',').map((s) => s.trim()).filter(Boolean)
+      : null;
+    const result = await browseDirectory(target, { extensions });
+    return sendJson(res, 200, result);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/scan') {
+    const body = await readJsonBody(req);
+    const tooling = await checkTooling();
+    if (!tooling.ready) {
+      return sendJson(res, 500, {
+        error: 'Chưa tìm thấy FFmpeg / FFprobe trên máy. Vui lòng cài FFmpeg và thêm vào PATH.'
+      });
+    }
+
+    const result = await scanFolder(body.folderPath, {
+      profileId: body.profileId,
+      outputMode: body.outputMode,
+      includeSubfolders: Boolean(body.includeSubfolders),
+      normalizeNames: body.normalizeNames !== false,
+      strictAsciiNames: Boolean(body.strictAsciiNames)
+    });
+    return sendJson(res, 200, result);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/convert') {
+    const body = await readJsonBody(req);
+    const job = jobManager.startJob({
+      folderPath: body.folderPath,
+      filePaths: body.filePaths,
+      profileId: body.profileId,
+      outputMode: body.outputMode,
+      normalizeNames: body.normalizeNames !== false
+    });
+    return sendJson(res, 202, job);
+  }
+
+  const jobMatch = pathname.match(/^\/api\/jobs\/([^/]+?)(?:\/(events|cancel))?$/);
+  if (jobMatch) {
+    return handleJobLifecycle(
+      req,
+      res,
+      jobManager,
+      decodeURIComponent(jobMatch[1]),
+      jobMatch[2]
+    );
+  }
+
+  if (req.method === 'POST' && pathname === '/api/pdf/scan') {
+    const body = await readJsonBody(req);
+    const result = await scanPdfTarget(body.targetPath, {
+      includeSubfolders: body.includeSubfolders !== false,
+      padMode: body.padMode,
+      imageFormat: body.imageFormat,
+      normalizeNames: body.normalizeNames !== false,
+      outputMode: body.outputMode,
+      customOutputDir: body.customOutputDir
+    });
+    return sendJson(res, 200, result);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/pdf/convert') {
+    const body = await readJsonBody(req);
+    const job = await pdfJobManager.startJob({
+      targetPath: body.targetPath,
+      filePaths: body.filePaths,
+      includeSubfolders: body.includeSubfolders !== false,
+      padMode: body.padMode,
+      imageFormat: body.imageFormat,
+      dpi: body.dpi,
+      jpegQuality: body.jpegQuality,
+      normalizeNames: body.normalizeNames !== false,
+      outputMode: body.outputMode,
+      customOutputDir: body.customOutputDir
+    });
+    return sendJson(res, 202, job);
+  }
+
+  const pdfJobMatch = pathname.match(/^\/api\/pdf\/jobs\/([^/]+?)(?:\/(events|cancel))?$/);
+  if (pdfJobMatch) {
+    return handleJobLifecycle(
+      req,
+      res,
+      pdfJobManager,
+      decodeURIComponent(pdfJobMatch[1]),
+      pdfJobMatch[2]
+    );
+  }
+
+  if (req.method === 'POST' && pathname === '/api/manga/scan') {
+    const body = await readJsonBody(req);
+    const result = await scanMangaFolder(body.rootPath, {
+      padMode: body.padMode,
+      includeSubfolders: body.includeSubfolders !== false,
+      renameFolders: body.renameFolders !== false,
+      normalizeNames: Boolean(body.normalizeNames)
+    });
+    return sendJson(res, 200, result);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/manga/rename') {
+    const body = await readJsonBody(req);
+    const result = await executeMangaRename(body.rootPath, {
+      padMode: body.padMode,
+      includeSubfolders: body.includeSubfolders !== false,
+      renameFolders: body.renameFolders !== false,
+      normalizeNames: Boolean(body.normalizeNames),
+      selectedFolderPaths: body.selectedFolderPaths,
+      selectedSubfolderPaths: body.selectedSubfolderPaths,
+      applyFolderRenames: body.applyFolderRenames !== false
+    });
+    return sendJson(res, 200, result);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/open-folder') {
+    const body = await readJsonBody(req);
+    if (!body.folderPath) {
+      return sendJson(res, 400, { error: 'Thiếu đường dẫn thư mục' });
+    }
+    await openFolderInExplorer(body.folderPath);
+    return sendJson(res, 200, { ok: true });
+  }
+
+  return sendJson(res, 404, { error: 'API không tồn tại' });
+}
+
+async function serveStatic(req, res, pathname) {
+  const relPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+  const fullPath = path.resolve(PUBLIC_DIR, relPath);
+
+  if (!fullPath.startsWith(PUBLIC_DIR + path.sep) && fullPath !== path.join(PUBLIC_DIR, 'index.html')) {
+    res.writeHead(403);
+    res.end('Forbidden');
+    return;
+  }
+
+  try {
+    const stat = await fs.stat(fullPath);
+    if (!stat.isFile()) {
+      res.writeHead(404);
+      res.end('Not Found');
+      return;
+    }
+    const ext = path.extname(fullPath).toLowerCase();
+    const content = await fs.readFile(fullPath);
+    res.writeHead(200, {
+      'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+      'Cache-Control': 'no-store'
+    });
+    res.end(content);
+  } catch {
+    res.writeHead(404);
+    res.end('Not Found');
+  }
+}
+
+export function createAppServer() {
+  return http.createServer(async (req, res) => {
+    try {
+      const urlObj = new URL(req.url || '/', 'http://127.0.0.1');
+      if (urlObj.pathname.startsWith('/api/')) {
+        await handleApi(req, res, urlObj);
+      } else {
+        await serveStatic(req, res, urlObj.pathname);
+      }
+    } catch (err) {
+      if (!res.headersSent) {
+        sendJson(res, 400, { error: err.message || 'Lỗi xử lý yêu cầu' });
+      }
+    }
+  });
+}
+
+function listenWithFallback(server, preferredPort, host = '127.0.0.1') {
+  return new Promise((resolve, reject) => {
+    let port = preferredPort;
+    const tryListen = () => {
+      const onError = (err) => {
+        if (err.code === 'EADDRINUSE' && preferredPort !== 0 && port < preferredPort + 20) {
+          port += 1;
+          server.once('error', onError);
+          server.listen(port, host);
+          return;
+        }
+        reject(err);
+      };
+
+      server.once('error', onError);
+      server.listen(port, host, () => {
+        server.off('error', onError);
+        const addr = server.address();
+        resolve(typeof addr === 'object' && addr ? addr.port : port);
+      });
+    };
+
+    tryListen();
+  });
+}
+
+export async function startServer({ port = DEFAULT_PORT, openBrowser = true } = {}) {
+  const server = createAppServer();
+  const actualPort = await listenWithFallback(server, port);
+  const url = `http://127.0.0.1:${actualPort}`;
+
+  console.log(`\n[Yophoon X20 Converter] Đang chạy tại: ${url}`);
+  console.log('Nhấn Ctrl+C để dừng chương trình.\n');
+
+  if (openBrowser) {
+    openUrlInBrowser(url);
+  }
+
+  return { server, port: actualPort, url };
+}
+
+const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === __filename;
+if (isDirectRun) {
+  const noOpen = process.argv.includes('--no-open') || process.env.NO_OPEN === '1';
+  startServer({ openBrowser: !noOpen }).catch((err) => {
+    console.error('Không thể khởi động server:', err);
+    process.exit(1);
+  });
+}
