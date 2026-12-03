@@ -7,6 +7,7 @@ const state = {
   lastJob: null,
   lastPdfJob: null,
   lastComicJob: null,
+  lastSocialJob: null,
   activeAppTab: 'video',
   scanResult: null,
   activeFilter: 'all',
@@ -38,7 +39,12 @@ const state = {
   activeComicJobId: null,
   activeComicOutputFolder: null,
   comicEventSource: null,
-  comicPollTimer: null
+  comicPollTimer: null,
+
+  activeSocialJobId: null,
+  activeSocialOutputFolder: null,
+  socialEventSource: null,
+  socialPollTimer: null
 };
 
 const els = {
@@ -212,6 +218,30 @@ const els = {
   comicModalSummaryPill: document.getElementById('comicModalSummaryPill'),
   comicConfirmList: document.getElementById('comicConfirmList'),
 
+  socialTabPanel: document.getElementById('socialTabPanel'),
+  socialToolingBadge: document.getElementById('socialToolingBadge'),
+  socialDownloadForm: document.getElementById('socialDownloadForm'),
+  socialUrlsInput: document.getElementById('socialUrlsInput'),
+  socialOutputInput: document.getElementById('socialOutputInput'),
+  socialBrowseBtn: document.getElementById('socialBrowseBtn'),
+  socialDownloadBtn: document.getElementById('socialDownloadBtn'),
+  socialMediaType: document.getElementById('socialMediaType'),
+  socialMaxItems: document.getElementById('socialMaxItems'),
+  socialCookieMode: document.getElementById('socialCookieMode'),
+  socialCookieBrowserWrap: document.getElementById('socialCookieBrowserWrap'),
+  socialCookieBrowser: document.getElementById('socialCookieBrowser'),
+  socialCookieFileWrap: document.getElementById('socialCookieFileWrap'),
+  socialCookieFileInput: document.getElementById('socialCookieFileInput'),
+  socialCookieBrowseBtn: document.getElementById('socialCookieBrowseBtn'),
+  socialAlertBanner: document.getElementById('socialAlertBanner'),
+  socialProgressCard: document.getElementById('socialProgressCard'),
+  socialJobSummaryText: document.getElementById('socialJobSummaryText'),
+  socialOpenOutputFolderBtn: document.getElementById('socialOpenOutputFolderBtn'),
+  socialCancelJobBtn: document.getElementById('socialCancelJobBtn'),
+  socialOverallProgressBar: document.getElementById('socialOverallProgressBar'),
+  socialOverallProgressLabel: document.getElementById('socialOverallProgressLabel'),
+  socialJobItemsList: document.getElementById('socialJobItemsList'),
+
   folderModal: document.getElementById('folderModal'),
   closeFolderModalX: document.getElementById('closeFolderModalX'),
   cancelFolderModalBtn: document.getElementById('cancelFolderModalBtn'),
@@ -339,6 +369,21 @@ function renderHealthBadge() {
   } else {
     els.toolingBadge.textContent = t('health.missing');
     els.toolingBadge.className = 'status-pill status-err';
+  }
+
+  const st = state.healthData.socialTooling;
+  if (st && els.socialToolingBadge) {
+    if (st.ytDlp?.available && st.galleryDl?.available) {
+      els.socialToolingBadge.textContent = t('social.toolingReady');
+      els.socialToolingBadge.className = 'status-pill status-ok';
+    } else if (st.ytDlp?.available || st.galleryDl?.available) {
+      const tool = st.ytDlp?.available ? 'yt-dlp' : 'gallery-dl';
+      els.socialToolingBadge.textContent = t('social.toolingPartial', { tool });
+      els.socialToolingBadge.className = 'status-pill status-warn';
+    } else {
+      els.socialToolingBadge.textContent = t('social.toolingMissing');
+      els.socialToolingBadge.className = 'status-pill status-err';
+    }
   }
 }
 
@@ -2116,6 +2161,209 @@ async function startComicConversion() {
   }
 }
 
+/* Social Media Batch Downloader (IG / FB / X) */
+function showSocialBanner(kind, message) {
+  els.socialAlertBanner.className = `alert-banner ${kind}`;
+  els.socialAlertBanner.innerHTML = `<div>${escapeHtml(message)}</div>`;
+  els.socialAlertBanner.classList.remove('hidden');
+}
+
+function hideSocialBanner() {
+  els.socialAlertBanner.classList.add('hidden');
+  els.socialAlertBanner.innerHTML = '';
+}
+
+function renderSocialJobState(job) {
+  if (!job) return;
+  state.lastSocialJob = job;
+  if (job.outputFolder) state.activeSocialOutputFolder = job.outputFolder;
+  els.socialProgressCard.classList.remove('hidden');
+
+  const total = job.total || 1;
+  const doneCount = job.items.filter((i) => i.status === 'done' || i.status === 'failed' || i.status === 'cancelled').length;
+  const overall = Math.min(100, Math.round((doneCount / total) * 100));
+
+  els.socialOverallProgressBar.style.width = `${overall}%`;
+  els.socialOverallProgressLabel.textContent = `${overall}%`;
+
+  const isRunning = job.status === 'running' || job.status === 'cancelling';
+  els.socialCancelJobBtn.classList.toggle('hidden', !isRunning);
+  els.socialCancelJobBtn.disabled = job.status === 'cancelling';
+  els.socialOpenOutputFolderBtn.classList.toggle('hidden', isRunning);
+
+  if (job.status === 'running') {
+    const activeIdx = job.items.findIndex((i) => i.status === 'downloading');
+    const stepNum = activeIdx >= 0 ? activeIdx + 1 : job.completedCount + 1;
+    els.socialJobSummaryText.textContent = t('social.jobRunning', {
+      step: stepNum,
+      total,
+      done: job.completedCount
+    });
+  } else if (job.status === 'cancelling') {
+    els.socialJobSummaryText.textContent = t('social.jobCancelling');
+  } else if (job.status === 'completed') {
+    els.socialJobSummaryText.textContent = t('social.jobCompleted', { done: job.completedCount, total });
+    showSocialBanner('ok', t('social.jobCompletedBanner', { done: job.completedCount }));
+  } else if (job.status === 'cancelled') {
+    els.socialJobSummaryText.textContent = t('social.jobCancelled', { done: job.completedCount, total });
+    showSocialBanner('warn', t('social.jobCancelledBanner'));
+  } else {
+    els.socialJobSummaryText.textContent = t('social.jobEnded', {
+      done: job.completedCount,
+      failed: job.failedCount
+    });
+    showSocialBanner('warn', t('social.jobFailedBanner', { failed: job.failedCount }));
+  }
+
+  els.socialJobItemsList.innerHTML = job.items
+    .map((item) => {
+      let pillClass = 'status-neutral';
+      let statusText = t('common.pending');
+      if (item.status === 'downloading') {
+        pillClass = 'status-info';
+        statusText = t('social.itemDownloading', { count: item.downloadedCount || 0 });
+      } else if (item.status === 'done') {
+        pillClass = 'status-ok';
+        statusText = t('social.itemDone', { count: item.downloadedCount || 0 });
+      } else if (item.status === 'failed') {
+        pillClass = 'status-err';
+        statusText = t('common.failed');
+      } else if (item.status === 'cancelled') {
+        pillClass = 'status-warn';
+        statusText = t('common.cancelled');
+      }
+
+      const pct = item.status === 'done' ? 100 : item.status === 'downloading' ? 50 : 0;
+      return `
+        <div class="job-item" data-url="${escapeHtml(item.url)}">
+          <div class="job-item-top">
+            <div>
+              <div class="file-name">[${escapeHtml(item.platform.toUpperCase())}] ${escapeHtml(item.url)}</div>
+              ${item.lastMessage ? `<div class="file-sub mono-text" data-role="msg">${escapeHtml(item.lastMessage)}</div>` : '<div class="file-sub mono-text" data-role="msg"></div>'}
+            </div>
+            <span class="status-pill ${pillClass}" data-role="status">${escapeHtml(statusText)}</span>
+          </div>
+          <div class="job-item-progress-row">
+            <div class="progress-bar-track">
+              <div class="progress-bar-fill" data-role="bar" style="width: ${pct}%"></div>
+            </div>
+          </div>
+          ${item.error ? `<div class="file-sub" style="color:#fca5a5;">${escapeHtml(item.error)}</div>` : ''}
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function updateSocialItemProgressInPlace(prog) {
+  const row = Array.from(els.socialJobItemsList.querySelectorAll('.job-item')).find(
+    (el) => el.dataset.url === prog.url
+  );
+  if (!row) return;
+  const statusEl = row.querySelector('[data-role="status"]');
+  const msgEl = row.querySelector('[data-role="msg"]');
+  if (statusEl) {
+    statusEl.textContent = t('social.itemDownloading', { count: prog.downloadedCount || 0 });
+  }
+  if (msgEl && prog.lastMessage) {
+    msgEl.textContent = prog.lastMessage;
+  }
+}
+
+function stopSocialJobListeners() {
+  if (state.socialEventSource) {
+    state.socialEventSource.close();
+    state.socialEventSource = null;
+  }
+  if (state.socialPollTimer) {
+    clearInterval(state.socialPollTimer);
+    state.socialPollTimer = null;
+  }
+}
+
+function subscribeToSocialJob(jobId) {
+  stopSocialJobListeners();
+  let currentJob = null;
+
+  const es = new EventSource(`/api/social/jobs/${encodeURIComponent(jobId)}/events`);
+  state.socialEventSource = es;
+
+  es.addEventListener('job_update', (e) => {
+    currentJob = JSON.parse(e.data);
+    renderSocialJobState(currentJob);
+  });
+
+  es.addEventListener('file_progress', (e) => {
+    const prog = JSON.parse(e.data);
+    updateSocialItemProgressInPlace(prog);
+  });
+
+  es.addEventListener('job_done', (e) => {
+    currentJob = JSON.parse(e.data);
+    renderSocialJobState(currentJob);
+    stopSocialJobListeners();
+  });
+
+  es.onerror = () => {
+    if (!state.socialPollTimer) {
+      state.socialPollTimer = setInterval(async () => {
+        try {
+          const latest = await apiJson(`/api/social/jobs/${encodeURIComponent(jobId)}`);
+          currentJob = latest;
+          renderSocialJobState(latest);
+          if (latest.status !== 'running' && latest.status !== 'cancelling') {
+            stopSocialJobListeners();
+          }
+        } catch {
+          stopSocialJobListeners();
+        }
+      }, 1500);
+    }
+  };
+}
+
+async function startSocialDownload() {
+  const urlsText = els.socialUrlsInput.value.trim();
+  const outputDir = els.socialOutputInput.value.trim();
+  if (!urlsText) {
+    showSocialBanner('warn', t('social.enterUrlsWarn'));
+    return;
+  }
+  if (!outputDir) {
+    showSocialBanner('warn', t('social.enterOutputWarn'));
+    return;
+  }
+
+  hideSocialBanner();
+  els.socialDownloadBtn.disabled = true;
+  els.socialDownloadBtn.textContent = t('social.startingBtn');
+
+  try {
+    const job = await apiJson('/api/social/download', {
+      method: 'POST',
+      body: JSON.stringify({
+        urlsText,
+        outputDir,
+        mediaType: els.socialMediaType.value,
+        maxItems: Number(els.socialMaxItems.value),
+        cookieMode: els.socialCookieMode.value,
+        cookieBrowser: els.socialCookieBrowser.value,
+        cookieFile: els.socialCookieFileInput.value.trim()
+      })
+    });
+
+    state.activeSocialJobId = job.id;
+    renderSocialJobState(job);
+    subscribeToSocialJob(job.id);
+    els.socialProgressCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    showSocialBanner('err', err.message);
+  } finally {
+    els.socialDownloadBtn.disabled = false;
+    els.socialDownloadBtn.textContent = t('social.downloadBtn');
+  }
+}
+
 function switchAppTab(tabName) {
   state.activeAppTab = tabName;
   els.appTabBtns.forEach((btn) => {
@@ -2127,6 +2375,7 @@ function switchAppTab(tabName) {
   els.mangaTabPanel.classList.toggle('hidden', tabName !== 'manga');
   els.pdfTabPanel.classList.toggle('hidden', tabName !== 'pdf');
   els.comicTabPanel.classList.toggle('hidden', tabName !== 'comic');
+  els.socialTabPanel.classList.toggle('hidden', tabName !== 'social');
 }
 
 /* Event Bindings */
@@ -2373,6 +2622,43 @@ els.comicOpenOutputFolderBtn.addEventListener('click', async () => {
   }
 });
 
+/* Social Event Bindings */
+els.socialBrowseBtn.addEventListener('click', () => openFolderModal(els.socialOutputInput));
+els.socialCookieBrowseBtn.addEventListener('click', () =>
+  openFolderModal(els.socialCookieFileInput, { extensions: ['.txt'] })
+);
+els.socialCookieMode.addEventListener('change', () => {
+  const mode = els.socialCookieMode.value;
+  els.socialCookieBrowserWrap.classList.toggle('hidden', mode !== 'browser');
+  els.socialCookieFileWrap.classList.toggle('hidden', mode !== 'file');
+});
+els.socialDownloadForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  startSocialDownload();
+});
+els.socialCancelJobBtn.addEventListener('click', async () => {
+  if (!state.activeSocialJobId) return;
+  try {
+    await apiJson(`/api/social/jobs/${encodeURIComponent(state.activeSocialJobId)}/cancel`, {
+      method: 'POST'
+    });
+  } catch (err) {
+    showSocialBanner('err', err.message);
+  }
+});
+els.socialOpenOutputFolderBtn.addEventListener('click', async () => {
+  const target = state.activeSocialOutputFolder || els.socialOutputInput.value.trim();
+  if (!target) return;
+  try {
+    await apiJson('/api/open-folder', {
+      method: 'POST',
+      body: JSON.stringify({ folderPath: target })
+    });
+  } catch (err) {
+    showSocialBanner('err', err.message);
+  }
+});
+
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (!els.confirmModal.classList.contains('hidden')) closeConfirmModal();
@@ -2419,6 +2705,7 @@ window.addEventListener('x20-lang-changed', () => {
   if (state.lastPdfJob) renderPdfJobState(state.lastPdfJob);
   if (state.comicScanResult) renderComicResults();
   if (state.lastComicJob) renderComicJobState(state.lastComicJob);
+  if (state.lastSocialJob) renderSocialJobState(state.lastSocialJob);
   if (!els.confirmModal.classList.contains('hidden')) updateConfirmSelectionUI();
   if (!els.mangaConfirmModal.classList.contains('hidden')) updateMangaModalSelectionUI();
   if (!els.pdfConfirmModal.classList.contains('hidden')) updatePdfModalSelectionUI();

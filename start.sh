@@ -54,6 +54,7 @@ refresh_windows_paths() {
 
   add_to_path "/c/Program Files/nodejs"
   add_to_path "/c/ffmpeg/bin"
+  add_to_path "${HOME:-}/.local/bin"
   if [ -n "$local_app" ]; then
     add_to_path "$local_app/Programs/nodejs"
     add_to_path "$local_app/Microsoft/WinGet/Links"
@@ -174,6 +175,61 @@ install_ffmpeg() {
   esac
 }
 
+install_social_tools() {
+  echo "[INFO] Dang kiem tra / cai dat yt-dlp va gallery-dl (cho tab Tai IG / FB / X)..."
+  case "$OS_TYPE" in
+    windows)
+      if ! command -v yt-dlp >/dev/null 2>&1; then
+        if command -v winget.exe >/dev/null 2>&1; then
+          winget.exe install -e --id yt-dlp.yt-dlp --accept-package-agreements --accept-source-agreements || true
+        elif command -v pip >/dev/null 2>&1; then
+          pip install --user -U yt-dlp || true
+        fi
+      fi
+      if ! command -v gallery-dl >/dev/null 2>&1; then
+        if command -v pip >/dev/null 2>&1; then
+          pip install --user -U gallery-dl || true
+        elif command -v python >/dev/null 2>&1; then
+          python -m pip install --user -U gallery-dl || true
+        fi
+      fi
+      refresh_windows_paths
+      ;;
+    macos)
+      ensure_homebrew
+      if ! command -v yt-dlp >/dev/null 2>&1; then
+        brew install yt-dlp || true
+      fi
+      if ! command -v gallery-dl >/dev/null 2>&1; then
+        brew install gallery-dl || true
+      fi
+      ;;
+    linux|wsl)
+      if [ -d "${HOME:-}/.local/bin" ] && [[ ":$PATH:" != *":${HOME:-}/.local/bin:"* ]]; then
+        export PATH="${HOME:-}/.local/bin:$PATH"
+      fi
+      if ! command -v yt-dlp >/dev/null 2>&1 || ! command -v gallery-dl >/dev/null 2>&1; then
+        if command -v pipx >/dev/null 2>&1; then
+          command -v yt-dlp >/dev/null 2>&1 || pipx install yt-dlp || true
+          command -v gallery-dl >/dev/null 2>&1 || pipx install gallery-dl || true
+        elif command -v apt-get >/dev/null 2>&1; then
+          sudo apt-get update
+          sudo apt-get install -y pipx python3-pip || true
+          if command -v pipx >/dev/null 2>&1; then
+            command -v yt-dlp >/dev/null 2>&1 || pipx install yt-dlp || true
+            command -v gallery-dl >/dev/null 2>&1 || pipx install gallery-dl || true
+          else
+            command -v yt-dlp >/dev/null 2>&1 || python3 -m pip install --user --break-system-packages -U yt-dlp || true
+            command -v gallery-dl >/dev/null 2>&1 || python3 -m pip install --user --break-system-packages -U gallery-dl || true
+          fi
+        fi
+      fi
+      ;;
+    *)
+      ;;
+  esac
+}
+
 if [ "$OS_TYPE" = "windows" ]; then
   refresh_windows_paths
 fi
@@ -222,6 +278,13 @@ else
   echo "[WARN] Chua tim thay ffmpeg/ffprobe trong PATH (neu vua cai tren Windows, hay mo lai terminal)."
   echo "       Tab Manga & PDF van hoat dong binh thuong."
 fi
+
+# 2b. Check & auto-install yt-dlp / gallery-dl (for IG/FB/X tab)
+if ! command -v yt-dlp >/dev/null 2>&1 || ! command -v gallery-dl >/dev/null 2>&1; then
+  install_social_tools
+fi
+command -v yt-dlp >/dev/null 2>&1 && echo "yt-dlp: $(yt-dlp --version 2>/dev/null | head -n 1)" || echo "[WARN] Chua co yt-dlp trong PATH."
+command -v gallery-dl >/dev/null 2>&1 && echo "gallery-dl: $(gallery-dl --version 2>/dev/null | head -n 1)" || echo "[WARN] Chua co gallery-dl trong PATH."
 
 # 3. Check & auto-install npm dependencies
 cd "$APP_DIR"

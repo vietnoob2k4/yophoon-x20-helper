@@ -51,6 +51,9 @@
       <button type="button" class="app-tab-btn" data-app-tab="comic" role="tab" aria-selected="false" data-i18n="tabs.comic">
         CBZ / CBR → Ảnh (X20)
       </button>
+      <button type="button" class="app-tab-btn" data-app-tab="social" role="tab" aria-selected="false" data-i18n="tabs.social">
+        Tải IG / FB / X
+      </button>
     </nav>
 
     <main class="main-content">
@@ -666,6 +669,132 @@
               </table>
             </div>
           </div>
+        </section>
+      </div>
+
+      <!-- Tab 5: Social Media Batch Downloader (Instagram / Facebook / X) -->
+      <div id="socialTabPanel" class="tab-panel hidden">
+        <section class="card control-card">
+          <div class="card-header">
+            <div>
+              <h2 data-i18n="social.step1Title">1. Nhập link trang / bài viết Instagram, Facebook hoặc X</h2>
+              <p class="hint-text" data-i18n-html="social.step1Hint">Mỗi dòng 1 link (hỗ trợ profile, album, reel, video). Dùng <code>gallery-dl</code> & <code>yt-dlp</code>.</p>
+            </div>
+            <span id="socialToolingBadge" class="status-pill status-neutral" data-i18n="social.toolingChecking">Đang kiểm tra yt-dlp / gallery-dl...</span>
+          </div>
+
+          <form id="socialDownloadForm" class="scan-form">
+            <label class="field">
+              <span class="field-label" data-i18n="social.urlsLabel">Danh sách đường dẫn (mỗi dòng 1 URL)</span>
+              <textarea
+                id="socialUrlsInput"
+                class="text-area-input"
+                data-i18n-placeholder="social.urlsPlaceholder"
+                placeholder="Ví dụ:&#10;https://www.instagram.com/ten_trang/&#10;https://x.com/ten_tai_khoan/media&#10;https://www.facebook.com/reel/..."
+                required
+              ></textarea>
+            </label>
+
+            <div class="folder-input-row">
+              <input
+                id="socialOutputInput"
+                type="text"
+                class="text-input"
+                data-i18n-placeholder="social.outputPlaceholder"
+                placeholder="Chọn thư mục đích để lưu ảnh & video..."
+                autocomplete="off"
+                required
+              />
+              <button type="button" id="socialBrowseBtn" class="btn btn-secondary" data-i18n="common.browseFolder">
+                Chọn thư mục...
+              </button>
+              <button type="submit" id="socialDownloadBtn" class="btn btn-primary" data-i18n="social.downloadBtn">
+                Bắt đầu tải hàng loạt
+              </button>
+            </div>
+
+            <div class="options-grid">
+              <label class="field">
+                <span class="field-label" data-i18n="social.mediaTypeLabel">Loại nội dung muốn tải</span>
+                <select id="socialMediaType" class="select-input">
+                  <option value="both" data-i18n="social.mediaBoth">Cả Ảnh & Video (gallery-dl)</option>
+                  <option value="image" data-i18n="social.mediaImage">Chỉ tải Ảnh (gallery-dl)</option>
+                  <option value="video" data-i18n="social.mediaVideo">Chỉ tải Video (yt-dlp)</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span class="field-label" data-i18n="social.maxItemsLabel">Giới hạn số file mỗi link</span>
+                <select id="socialMaxItems" class="select-input">
+                  <option value="20" data-i18n="social.limit20">Tối đa 20 file</option>
+                  <option value="50" data-i18n="social.limit50">Tối đa 50 file</option>
+                  <option value="100" data-i18n="social.limit100">Tối đa 100 file</option>
+                  <option value="0" data-i18n="social.limit0">Không giới hạn (tải toàn bộ)</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span class="field-label" data-i18n="social.cookieModeLabel">Cookies đăng nhập (khi trang yêu cầu login)</span>
+                <select id="socialCookieMode" class="select-input">
+                  <option value="none" data-i18n="social.cookieNone">Không dùng cookie (trang công khai)</option>
+                  <option value="browser" data-i18n="social.cookieBrowser">Lấy từ trình duyệt đang đăng nhập</option>
+                  <option value="file" data-i18n="social.cookieFile">Dùng file cookies.txt</option>
+                </select>
+              </label>
+
+              <label id="socialCookieBrowserWrap" class="field hidden">
+                <span class="field-label" data-i18n="social.cookieBrowserLabel">Trình duyệt nguồn</span>
+                <select id="socialCookieBrowser" class="select-input">
+                  <option value="chrome">Google Chrome</option>
+                  <option value="firefox">Firefox</option>
+                  <option value="edge">Microsoft Edge</option>
+                  <option value="brave">Brave</option>
+                </select>
+              </label>
+            </div>
+
+            <div id="socialCookieFileWrap" class="folder-input-row hidden">
+              <input
+                id="socialCookieFileInput"
+                type="text"
+                class="text-input"
+                data-i18n-placeholder="social.cookieFilePlaceholder"
+                placeholder="Ví dụ: /home/user/cookies.txt"
+                autocomplete="off"
+              />
+              <button type="button" id="socialCookieBrowseBtn" class="btn btn-secondary" data-i18n="common.browseFolder">
+                Chọn thư mục...
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section id="socialAlertBanner" class="alert-banner hidden" role="status"></section>
+
+        <section id="socialProgressCard" class="card progress-card hidden">
+          <div class="card-header">
+            <div>
+              <h2 data-i18n="social.progressTitle">Tiến trình tải từ IG / FB / X</h2>
+              <p id="socialJobSummaryText" class="hint-text" data-i18n="common.preparing">Đang chuẩn bị...</p>
+            </div>
+            <div class="header-actions">
+              <button type="button" id="socialOpenOutputFolderBtn" class="btn btn-secondary hidden" data-i18n="common.openResultFolder">
+                Mở thư mục kết quả
+              </button>
+              <button type="button" id="socialCancelJobBtn" class="btn btn-danger" data-i18n="social.cancelJobBtn">
+                Hủy tải
+              </button>
+            </div>
+          </div>
+
+          <div class="overall-progress-wrap">
+            <div class="progress-bar-track large">
+              <div id="socialOverallProgressBar" class="progress-bar-fill" style="width: 0%"></div>
+            </div>
+            <span id="socialOverallProgressLabel" class="mono-text">0%</span>
+          </div>
+
+          <div id="socialJobItemsList" class="job-items-list"></div>
         </section>
       </div>
     </main>

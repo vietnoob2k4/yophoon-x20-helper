@@ -12,6 +12,8 @@ import { executeMangaRename, scanMangaFolder } from './mangaRenamer.js';
 import { scanPdfTarget } from './pdfConverter.js';
 import { pdfJobManager } from './pdfJobs.js';
 import { browseDirectory, scanFolder } from './scanner.js';
+import { checkSocialTooling } from './socialDownloader.js';
+import { socialJobManager } from './socialJobs.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -148,10 +150,11 @@ async function handleApi(req, res, urlObj) {
   const pathname = urlObj.pathname;
 
   if (req.method === 'GET' && pathname === '/api/health') {
-    const tooling = await checkTooling();
+    const [tooling, socialTooling] = await Promise.all([checkTooling(), checkSocialTooling()]);
     return sendJson(res, 200, {
       ok: true,
       tooling,
+      socialTooling,
       profiles: Object.values(PROFILES)
     });
   }
@@ -293,6 +296,31 @@ async function handleApi(req, res, urlObj) {
       comicJobManager,
       decodeURIComponent(comicJobMatch[1]),
       comicJobMatch[2]
+    );
+  }
+
+  if (req.method === 'POST' && pathname === '/api/social/download') {
+    const body = await readJsonBody(req);
+    const job = await socialJobManager.startJob({
+      urlsText: body.urlsText,
+      outputDir: body.outputDir,
+      mediaType: body.mediaType,
+      maxItems: body.maxItems,
+      cookieMode: body.cookieMode,
+      cookieBrowser: body.cookieBrowser,
+      cookieFile: body.cookieFile
+    });
+    return sendJson(res, 202, job);
+  }
+
+  const socialJobMatch = pathname.match(/^\/api\/social\/jobs\/([^/]+?)(?:\/(events|cancel))?$/);
+  if (socialJobMatch) {
+    return handleJobLifecycle(
+      req,
+      res,
+      socialJobManager,
+      decodeURIComponent(socialJobMatch[1]),
+      socialJobMatch[2]
     );
   }
 

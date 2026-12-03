@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createAppServer } from '../src/server.js';
+import {
+  buildGalleryDlArgs,
+  buildYtDlpArgs,
+  detectSocialPlatform,
+  parseSocialUrls
+} from '../src/socialDownloader.js';
+
+test('detectSocialPlatform identifies Instagram, Facebook, and X URLs and rejects others', () => {
+  assert.equal(detectSocialPlatform('https://www.instagram.com/nasa/'), 'instagram');
+  assert.equal(detectSocialPlatform('https://www.facebook.com/reel/123456'), 'facebook');
+  assert.equal(detectSocialPlatform('https://fb.watch/abc123/'), 'facebook');
+  assert.equal(detectSocialPlatform('https://x.com/user/status/123'), 'x');
+  assert.equal(detectSocialPlatform('https://twitter.com/user/media'), 'x');
+  assert.equal(detectSocialPlatform('https://example.com/photo'), null);
+  assert.equal(detectSocialPlatform('file:///etc/passwd'), null);
+});
+
+test('parseSocialUrls deduplicates valid URLs and throws on unsupported URLs', () => {
+  const parsed = parseSocialUrls(
+    'https://www.instagram.com/a/\nhttps://x.com/b/media\nhttps://www.instagram.com/a/'
+  );
+  assert.equal(parsed.length, 2);
+  assert.equal(parsed[0].platform, 'instagram');
+  assert.equal(parsed[1].platform, 'x');
+
+  assert.throws(() => parseSocialUrls('https://youtube.com/watch?v=123'));
+  assert.throws(() => parseSocialUrls('   '));
+});
+
+test('buildYtDlpArgs and buildGalleryDlArgs include limits and cookies safely', () => {
+  const ytArgs = buildYtDlpArgs('https://x.com/user/status/1', {
+    outputDir: '/tmp/out',
+    maxItems: 25,
+    cookieMode: 'browser',
+    cookieBrowser: 'firefox'
+  });
+  assert.ok(ytArgs.includes('--max-downloads'));
+  assert.ok(ytArgs.includes('25'));
+  assert.ok(ytArgs.includes('--cookies-from-browser'));
+  assert.ok(ytArgs.includes('firefox'));
+
+  const gdlArgs = buildGalleryDlArgs('https://www.instagram.com/user/', {
+    outputDir: '/tmp/out',
+    mediaType: 'image',
+    maxItems: 50,
+    cookieMode: 'file',
+    cookieFile: '/tmp/cookies.txt'
+  });
+  assert.ok(gdlArgs.includes('--range'));
+  assert.ok(gdlArgs.includes('1-50'));
+  assert.ok(gdlArgs.includes('--filter'));
+  assert.ok(gdlArgs.includes('--cookies'));
+});
+
+test('HTTP /api/health reports socialTooling and /api/social/download validates inputs', async () => {
+  const server = createAppServer();
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  try {
+    const healthRes = await fetch(`${baseUrl}/api/health`);
+    assert.equal(healthRes.status, 200);
+    const health = await healthRes.json();
+    assert.ok(health.socialTooling);
+    assert.equal(typeof health.socialTooling.ytDlp.available, 'boolean');
+    assert.equal(typeof health.socialTooling.galleryDl.available, 'boolean');
+
+    const badRes = await fetch(`${baseUrl}/api/social/download`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ urlsText: 'https://example.com', outputDir: '/tmp/out' })
+    });
+    assert.equal(badRes.status, 400);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
