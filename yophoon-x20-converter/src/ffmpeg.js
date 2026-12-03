@@ -2,7 +2,7 @@ import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { getProfile, getSplitParts, hasUnsafeFilename } from './config.js';
+import { ensureDirectory, getProfile, getSplitParts, hasUnsafeFilename } from './config.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -311,7 +311,7 @@ function parseOutTimeSeconds(progressMap) {
  */
 export async function convertVideo(inputPath, outputPath, analysis, options = {}, onProgress = () => {}) {
   const targetDir = path.dirname(outputPath);
-  await fs.mkdir(targetDir, { recursive: true });
+  await ensureDirectory(targetDir);
 
   const extension = getProfile(options.profileId).extension || '.mp4';
   const tempName = `.tmp_${process.pid}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}${extension}`;
@@ -471,7 +471,7 @@ export async function convertVideoParts(inputPath, requestedFolder, analysis, op
   if (!count || !Number.isFinite(duration) || duration <= 0) throw new Error('Không xác định được thời lượng để chia video');
   if (duration / count < 1 / fps) throw new Error('Video quá ngắn so với số phần đã chọn');
   if (options.signal?.aborted) throw new Error('Tiến trình đã bị hủy');
-  await fs.mkdir(path.dirname(requestedFolder), { recursive: true });
+  await ensureDirectory(path.dirname(requestedFolder));
   // Reserve a new directory without ever overwriting a previous batch.
   let outputPath = requestedFolder;
   for (let suffix = 1; ; suffix += 1) {

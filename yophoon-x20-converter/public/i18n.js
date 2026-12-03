@@ -368,7 +368,7 @@
       'dup.kindVideo': 'VIDEO',
 
       'vault.step1Title': '1. Tải toàn bộ trang (R34 / Pawchive / IMHentai)',
-      'vault.step1Hint': 'Nhập mỗi dòng 1 link trang tìm kiếm, tag, tác giả hoặc bộ truyện (hỗ trợ <code>rule34.xxx</code>, <code>pawchive.pw</code>, <code>imhentai.xxx</code>...). Nhấn <code>Ctrl+Shift+H</code> hoặc bấm 5 lần logo X20 để ẩn lại.',
+      'vault.step1Hint': 'Nhập mỗi dòng 1 link trang tìm kiếm, tag, tác giả hoặc bộ truyện (hỗ trợ <code>rule34.xxx</code>, <code>pawchive.pw</code>, <code>imhentai.xxx</code>...). Ảnh tải về sẽ tự động chuyển sang <code>.jpg</code>. Nhấn <code>Ctrl+Shift+H</code> hoặc bấm 5 lần logo X20 để ẩn lại.',
       'vault.urlsLabel': 'Danh sách URL (mỗi dòng 1 link)',
       'vault.urlsPlaceholder': 'Ví dụ:\nhttps://rule34.xxx/index.php?page=post&s=list&tags=...\nhttps://pawchive.pw/...\nhttps://imhentai.xxx/gallery/123456/',
       'vault.outputPlaceholder': 'Chọn thư mục lưu file tải về...',
@@ -769,7 +769,7 @@
       'dup.kindVideo': 'VIDEO',
 
       'vault.step1Title': '1. Full-Page Downloader (R34 / Pawchive / IMHentai)',
-      'vault.step1Hint': 'One URL per line (supports tags, creators, galleries on <code>rule34.xxx</code>, <code>pawchive.pw</code>, <code>imhentai.xxx</code>...). Press <code>Ctrl+Shift+H</code> or click X20 logo 5 times to hide.',
+      'vault.step1Hint': 'One URL per line (supports tags, creators, galleries on <code>rule34.xxx</code>, <code>pawchive.pw</code>, <code>imhentai.xxx</code>...). Downloaded images are automatically converted to <code>.jpg</code>. Press <code>Ctrl+Shift+H</code> or click X20 logo 5 times to hide.',
       'vault.urlsLabel': 'URLs list (one per line)',
       'vault.urlsPlaceholder': 'Example:\nhttps://rule34.xxx/index.php?page=post&s=list&tags=...\nhttps://pawchive.pw/...\nhttps://imhentai.xxx/gallery/123456/',
       'vault.outputPlaceholder': 'Select destination folder...',
@@ -1170,7 +1170,7 @@
       'dup.kindVideo': 'ВИДЕО',
 
       'vault.step1Title': '1. Загрузка всей страницы (R34 / Pawchive / IMHentai)',
-      'vault.step1Hint': 'По одной ссылке в строке (теги, авторы, галереи на <code>rule34.xxx</code>, <code>pawchive.pw</code>, <code>imhentai.xxx</code>...). Нажмите <code>Ctrl+Shift+H</code> или 5 раз на логотип X20, чтобы скрыть.',
+      'vault.step1Hint': 'По одной ссылке в строке (теги, авторы, галереи на <code>rule34.xxx</code>, <code>pawchive.pw</code>, <code>imhentai.xxx</code>...). Скачанные изображения автоматически конвертируются в <code>.jpg</code>. Нажмите <code>Ctrl+Shift+H</code> или 5 раз на логотип X20, чтобы скрыть.',
       'vault.urlsLabel': 'Список URL (по одному на строке)',
       'vault.urlsPlaceholder': 'Например:\nhttps://rule34.xxx/index.php?page=post&s=list&tags=...\nhttps://pawchive.pw/...\nhttps://imhentai.xxx/gallery/123456/',
       'vault.outputPlaceholder': 'Выберите папку для сохранения...',

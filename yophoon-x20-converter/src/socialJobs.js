@@ -46,6 +46,10 @@ class SocialJobManager {
       cookieBrowser: params.cookieBrowser || 'chrome',
       cookieFile: params.cookieFile || '',
       cookieText: params.cookieText || '',
+      convertToJpg:
+        params.convertToJpg !== undefined
+          ? Boolean(params.convertToJpg)
+          : Boolean(params.allowArchive),
       status: 'running',
       createdAt: Date.now(),
       finishedAt: null,
@@ -115,7 +119,8 @@ class SocialJobManager {
             cookieMode: job.cookieMode,
             cookieBrowser: job.cookieBrowser,
             cookieFile: job.cookieFile,
-            cookieText: job.cookieText
+            cookieText: job.cookieText,
+            convertToJpg: job.convertToJpg
           },
           (prog) => {
             item.tool = prog.tool;

@@ -1,14 +1,22 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
+import { promisify } from 'node:util';
 import { createAppServer } from '../src/server.js';
 import {
   buildGalleryDlArgs,
   buildYtDlpArgs,
+  convertImageFileToJpg,
   detectArchivePlatform,
   detectSocialPlatform,
   isNetscapeCookiesText,
   parseSocialUrls
 } from '../src/socialDownloader.js';
+
+const execFileAsync = promisify(execFile);
 
 test('detectSocialPlatform identifies Instagram, Facebook, and X URLs and rejects others', () => {
   assert.equal(detectSocialPlatform('https://www.instagram.com/nasa/'), 'instagram');
@@ -125,6 +133,70 @@ test('HTTP /api/health reports socialTooling and /api/social/download validates 
     assert.equal(badVaultRes.status, 400);
   } finally {
     await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('convertImageFileToJpg converts webp, png, and jpeg to jpg without overwriting batch collisions', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'yophoon-jpg-conv-'));
+  try {
+    const webpPath = path.join(dir, '001.webp');
+    const pngPath = path.join(dir, '001.png');
+    const jpegPath = path.join(dir, '002.jpeg');
+
+    await execFileAsync('ffmpeg', [
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=red:s=32x32',
+      '-frames:v',
+      '1',
+      webpPath
+    ]);
+    await execFileAsync('ffmpeg', [
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=0x00000000:s=33x45,format=rgba',
+      '-frames:v',
+      '1',
+      pngPath
+    ]);
+    await execFileAsync('ffmpeg', [
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=blue:s=32x32',
+      '-frames:v',
+      '1',
+      '-f',
+      'image2',
+      jpegPath
+    ]);
+
+    const usedTargets = new Set();
+    const res1 = await convertImageFileToJpg(webpPath, { usedTargets });
+    assert.equal(res1.converted, true);
+    assert.equal(res1.outputPath, path.join(dir, '001.jpg'));
+    await assert.rejects(() => fs.stat(webpPath));
+
+    const res2 = await convertImageFileToJpg(pngPath, { usedTargets });
+    assert.equal(res2.converted, true);
+    assert.equal(res2.outputPath, path.join(dir, '001_1.jpg'));
+    await assert.rejects(() => fs.stat(pngPath));
+
+    const res3 = await convertImageFileToJpg(jpegPath, { usedTargets });
+    assert.equal(res3.converted, true);
+    assert.equal(res3.outputPath, path.join(dir, '002.jpg'));
+    await assert.rejects(() => fs.stat(jpegPath));
+
+    const jpgBuf = await fs.readFile(res1.outputPath);
+    assert.equal(jpgBuf[0], 0xff);
+    assert.equal(jpgBuf[1], 0xd8);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
   }
 });
 

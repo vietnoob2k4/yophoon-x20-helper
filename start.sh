@@ -42,13 +42,37 @@ add_to_path() {
   fi
 }
 
+is_tool_working() {
+  local bin="$1"
+  local flag="${2:---version}"
+  command -v "$bin" >/dev/null 2>&1 && "$bin" "$flag" >/dev/null 2>&1
+}
+
+find_winget_exe_dir() {
+  local packages_dir="$1"
+  local exe_name="$2"
+  local found
+  found="$(find "$packages_dir" -maxdepth 4 -type f -iname "$exe_name" 2>/dev/null | head -n 1 || true)"
+  if [ -n "$found" ]; then
+    dirname "$found"
+  fi
+}
+
 refresh_windows_paths() {
   local local_app=""
+  local roaming_app=""
   if [ -n "${LOCALAPPDATA:-}" ]; then
     if command -v cygpath >/dev/null 2>&1; then
       local_app="$(cygpath -u "$LOCALAPPDATA")"
     else
       local_app="$LOCALAPPDATA"
+    fi
+  fi
+  if [ -n "${APPDATA:-}" ]; then
+    if command -v cygpath >/dev/null 2>&1; then
+      roaming_app="$(cygpath -u "$APPDATA")"
+    else
+      roaming_app="$APPDATA"
     fi
   fi
 
@@ -58,12 +82,32 @@ refresh_windows_paths() {
   if [ -n "$local_app" ]; then
     add_to_path "$local_app/Programs/nodejs"
     add_to_path "$local_app/Microsoft/WinGet/Links"
-    # Fallback: locate Gyan.FFmpeg bin directory if WinGet Links is not yet populated
-    if ! command -v ffmpeg >/dev/null 2>&1 && [ -d "$local_app/Microsoft/WinGet/Packages" ]; then
-      local ff_bin
-      ff_bin="$(find "$local_app/Microsoft/WinGet/Packages" -maxdepth 4 -type d -name bin 2>/dev/null | grep -i ffmpeg | head -n 1 || true)"
-      add_to_path "$ff_bin"
+    add_to_path "$local_app/Python/bin"
+    if [ -d "$local_app/Microsoft/WinGet/Packages" ]; then
+      if ! is_tool_working ffmpeg -version; then
+        add_to_path "$(find_winget_exe_dir "$local_app/Microsoft/WinGet/Packages" "ffmpeg.exe")"
+      fi
+      if ! is_tool_working yt-dlp --version; then
+        add_to_path "$(find_winget_exe_dir "$local_app/Microsoft/WinGet/Packages" "yt-dlp.exe")"
+      fi
+      if ! is_tool_working rclone version; then
+        add_to_path "$(find_winget_exe_dir "$local_app/Microsoft/WinGet/Packages" "rclone.exe")"
+      fi
     fi
+  fi
+
+  # Prepend a working Python Scripts directory containing gallery-dl.exe (overrides broken stale stubs)
+  if ! is_tool_working gallery-dl --version; then
+    local candidate
+    for candidate in \
+      "$local_app"/Python/pythoncore-*/Scripts/gallery-dl.exe \
+      "$local_app"/Programs/Python/Python*/Scripts/gallery-dl.exe \
+      "$roaming_app"/Python/Python*/Scripts/gallery-dl.exe; do
+      if [ -f "$candidate" ] && "$candidate" --version >/dev/null 2>&1; then
+        add_to_path "$(dirname "$candidate")"
+        break
+      fi
+    done
   fi
 }
 
@@ -179,18 +223,19 @@ install_social_tools() {
   echo "[INFO] Dang kiem tra / cai dat yt-dlp va gallery-dl (cho tab Tai IG / FB / X)..."
   case "$OS_TYPE" in
     windows)
-      if ! command -v yt-dlp >/dev/null 2>&1; then
+      if ! is_tool_working yt-dlp --version; then
         if command -v winget.exe >/dev/null 2>&1; then
           winget.exe install -e --id yt-dlp.yt-dlp --accept-package-agreements --accept-source-agreements || true
-        elif command -v pip >/dev/null 2>&1; then
+        elif is_tool_working pip --version; then
           pip install --user -U yt-dlp || true
         fi
       fi
-      if ! command -v gallery-dl >/dev/null 2>&1; then
-        if command -v pip >/dev/null 2>&1; then
-          pip install --user -U gallery-dl || true
-        elif command -v python >/dev/null 2>&1; then
-          python -m pip install --user -U gallery-dl || true
+      refresh_windows_paths
+      if ! is_tool_working gallery-dl --version; then
+        if is_tool_working python --version; then
+          python -m pip install -U gallery-dl || python -m pip install --user -U gallery-dl || true
+        elif is_tool_working pip --version; then
+          pip install -U gallery-dl || pip install --user -U gallery-dl || true
         fi
       fi
       refresh_windows_paths
@@ -312,17 +357,17 @@ else
 fi
 
 # 2b. Check & auto-install yt-dlp / gallery-dl (for IG/FB/X tab)
-if ! command -v yt-dlp >/dev/null 2>&1 || ! command -v gallery-dl >/dev/null 2>&1; then
+if ! is_tool_working yt-dlp --version || ! is_tool_working gallery-dl --version; then
   install_social_tools
 fi
-command -v yt-dlp >/dev/null 2>&1 && echo "yt-dlp: $(yt-dlp --version 2>/dev/null | head -n 1)" || echo "[WARN] Chua co yt-dlp trong PATH."
-command -v gallery-dl >/dev/null 2>&1 && echo "gallery-dl: $(gallery-dl --version 2>/dev/null | head -n 1)" || echo "[WARN] Chua co gallery-dl trong PATH."
+is_tool_working yt-dlp --version && echo "yt-dlp: $(yt-dlp --version 2>/dev/null | head -n 1)" || echo "[WARN] Chua co yt-dlp trong PATH."
+is_tool_working gallery-dl --version && echo "gallery-dl: $(gallery-dl --version 2>/dev/null | head -n 1)" || echo "[WARN] Chua co gallery-dl trong PATH."
 
 # 2c. Check & auto-install rclone (for Google Drive sync)
-if ! command -v rclone >/dev/null 2>&1; then
+if ! is_tool_working rclone version; then
   install_rclone
 fi
-command -v rclone >/dev/null 2>&1 && echo "rclone: $(rclone version 2>/dev/null | head -n 1)" || echo "[WARN] Chua co rclone trong PATH."
+is_tool_working rclone version && echo "rclone: $(rclone version 2>/dev/null | head -n 1)" || echo "[WARN] Chua co rclone trong PATH."
 
 # 3. Check & auto-install npm dependencies
 cd "$APP_DIR"

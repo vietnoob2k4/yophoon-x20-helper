@@ -1,3 +1,6 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
 export const DEFAULT_PORT = Number(process.env.PORT) || 3456;
 export const OUTPUT_SUBFOLDER = 'converted_x20';
 
@@ -130,6 +133,26 @@ export function cleanPathInput(rawPath) {
     return trimmed.slice(1, -1).trim();
   }
   return trimmed;
+}
+
+/**
+ * Ensure a directory exists; avoids Node.js EPERM on existing Windows drive roots like I:\.
+ */
+export async function ensureDirectory(dirPath) {
+  const target = path.resolve(dirPath);
+  try {
+    const stat = await fs.stat(target);
+    if (stat.isDirectory()) {
+      return target;
+    }
+    throw new Error(`Đường dẫn đích không phải thư mục: ${target}`);
+  } catch (err) {
+    if (err.code !== 'ENOENT') {
+      throw err;
+    }
+  }
+  await fs.mkdir(target, { recursive: true });
+  return target;
 }
 
 export function getSplitParts(profileId, value) {

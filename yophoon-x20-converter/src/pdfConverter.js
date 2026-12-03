@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import * as mupdf from 'mupdf';
-import { cleanPathInput, sanitizeFilenameStem } from './config.js';
+import { cleanPathInput, ensureDirectory, sanitizeFilenameStem } from './config.js';
 import { PAD_MODES, computePaddingWidth, padNumbersInName } from './mangaRenamer.js';
 
 export const PDF_OUTPUT_FOLDER = 'pdf_images';
@@ -252,7 +252,7 @@ export async function convertPdfToImages(pdfItem, options = {}, onProgress = () 
     }
 
     const padWidth = computePdfPagePadWidth(totalPages, options.padMode);
-    await fs.mkdir(pdfItem.outputFolder, { recursive: true });
+    await ensureDirectory(pdfItem.outputFolder);
 
     let totalBytesWritten = 0;
 

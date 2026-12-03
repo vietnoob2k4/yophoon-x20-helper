@@ -8,6 +8,7 @@ import { promisify } from 'node:util';
 import {
   OUTPUT_MODES,
   cleanPathInput,
+  ensureDirectory,
   hasUnsafeFilename,
   sanitizeFilenameStem
 } from '../src/config.js';
@@ -22,6 +23,21 @@ test('cleanPathInput removes surrounding quotes and whitespace', () => {
   assert.equal(cleanPathInput(" 'D:\\Media' "), 'D:\\Media');
   assert.equal(cleanPathInput('D:\\Plain'), 'D:\\Plain');
   assert.equal(cleanPathInput(null), '');
+});
+
+test('ensureDirectory succeeds on existing filesystem root and creates nested directories', async () => {
+  const rootDir = path.parse(os.tmpdir()).root;
+  assert.equal(await ensureDirectory(rootDir), rootDir);
+
+  const baseDir = await fs.mkdtemp(path.join(os.tmpdir(), 'yophoon-ensure-dir-'));
+  try {
+    const nested = path.join(baseDir, 'a', 'b');
+    assert.equal(await ensureDirectory(nested), nested);
+    const stat = await fs.stat(nested);
+    assert.equal(stat.isDirectory(), true);
+  } finally {
+    await fs.rm(baseDir, { recursive: true, force: true });
+  }
 });
 
 test('sanitizeFilenameStem removes Vietnamese diacritics and special characters', () => {

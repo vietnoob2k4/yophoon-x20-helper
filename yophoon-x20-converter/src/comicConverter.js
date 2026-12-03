@@ -3,7 +3,7 @@ import path from 'node:path';
 import AdmZip from 'adm-zip';
 import * as mupdf from 'mupdf';
 import { createExtractorFromData } from 'node-unrar-js';
-import { cleanPathInput, sanitizeFilenameStem } from './config.js';
+import { cleanPathInput, ensureDirectory, sanitizeFilenameStem } from './config.js';
 import { PAD_MODES, computePaddingWidth, padNumbersInName } from './mangaRenamer.js';
 import { computePdfPagePadWidth } from './pdfConverter.js';
 
@@ -484,7 +484,7 @@ async function readComicArchiveEntries(archivePath) {
  * Extract, optionally split & optimize all images in a .cbz/.cbr archive to ordered files.
  */
 export async function extractAndOptimizeComic(item, options = {}, onProgress = null, signal = null) {
-  await fs.mkdir(item.outputFolder, { recursive: true });
+  await ensureDirectory(item.outputFolder);
   const entries = await readComicArchiveEntries(item.filePath);
   const totalImages = entries.length;
   let totalBytesWritten = 0;

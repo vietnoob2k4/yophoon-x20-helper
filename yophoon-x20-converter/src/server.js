@@ -328,7 +328,8 @@ async function handleApi(req, res, urlObj) {
       cookieBrowser: body.cookieBrowser,
       cookieFile: body.cookieFile,
       cookieText: body.cookieText,
-      allowArchive: false
+      allowArchive: false,
+      convertToJpg: Boolean(body.convertToJpg)
     });
     return sendJson(res, 202, job);
   }
@@ -344,7 +345,8 @@ async function handleApi(req, res, urlObj) {
       cookieBrowser: body.cookieBrowser,
       cookieFile: body.cookieFile,
       cookieText: body.cookieText,
-      allowArchive: true
+      allowArchive: true,
+      convertToJpg: body.convertToJpg !== false
     });
     return sendJson(res, 202, job);
   }
