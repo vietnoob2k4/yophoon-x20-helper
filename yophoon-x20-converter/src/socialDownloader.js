@@ -56,9 +56,47 @@ export function detectSocialPlatform(rawUrl) {
 }
 
 /**
+ * Detect supported archive/booru platform (r34, pawchive) from a URL.
+ */
+export function detectArchivePlatform(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(String(rawUrl || '').trim());
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return null;
+  }
+
+  const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+  if (
+    host === 'rule34.xxx' ||
+    host.endsWith('.rule34.xxx') ||
+    host === 'rule34.paheal.net' ||
+    host === 'rule34.us' ||
+    host === 'rule34video.com'
+  ) {
+    return 'r34';
+  }
+  if (
+    host === 'pawchive.pw' ||
+    host.endsWith('.pawchive.pw') ||
+    host === 'pawchive.st' ||
+    host.endsWith('.pawchive.st') ||
+    host === 'pawchive.net' ||
+    host === 'pawchive.com'
+  ) {
+    return 'pawchive';
+  }
+  return null;
+}
+
+/**
  * Parse and validate newline/space-separated social URLs.
  */
-export function parseSocialUrls(rawText) {
+export function parseSocialUrls(rawText, options = {}) {
+  const allowArchive = Boolean(options.allowArchive);
   const lines = String(rawText || '')
     .split(/[\r\n]+/)
     .map((l) => l.trim())
@@ -69,17 +107,20 @@ export function parseSocialUrls(rawText) {
   for (const line of lines) {
     if (seen.has(line)) continue;
     seen.add(line);
-    const platform = detectSocialPlatform(line);
+    const platform =
+      detectSocialPlatform(line) || (allowArchive ? detectArchivePlatform(line) : null);
     if (!platform) {
       throw new Error(
-        `URL không được hỗ trợ (chỉ hỗ trợ Instagram, Facebook, X/Twitter): ${line}`
+        allowArchive
+          ? `URL không được hỗ trợ: ${line}`
+          : `URL không được hỗ trợ (chỉ hỗ trợ Instagram, Facebook, X/Twitter): ${line}`
       );
     }
     unique.push({ url: line, platform });
   }
 
   if (unique.length === 0) {
-    throw new Error('Vui lòng nhập ít nhất 1 đường dẫn Instagram, Facebook hoặc X');
+    throw new Error('Vui lòng nhập ít nhất 1 đường dẫn hợp lệ');
   }
   return unique;
 }

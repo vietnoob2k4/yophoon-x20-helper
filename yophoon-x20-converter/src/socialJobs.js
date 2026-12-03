@@ -14,7 +14,9 @@ class SocialJobManager {
   }
 
   async startJob(params) {
-    const parsedUrls = parseSocialUrls(params.urlsText || params.urls);
+    const parsedUrls = parseSocialUrls(params.urlsText || params.urls, {
+      allowArchive: Boolean(params.allowArchive)
+    });
     const cleanedOut = cleanPathInput(params.outputDir || '');
     if (!cleanedOut) {
       throw new Error('Vui lòng chọn thư mục lưu file tải về');

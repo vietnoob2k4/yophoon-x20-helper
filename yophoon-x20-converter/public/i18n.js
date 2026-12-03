@@ -10,6 +10,7 @@
       'tabs.comic': 'CBZ / CBR → Ảnh (X20)',
       'tabs.social': 'Tải IG / FB / X',
       'tabs.duplicates': 'Quét Ảnh / Video trùng',
+      'tabs.vault': 'Vault',
       'app.lang.label': 'Ngôn ngữ',
 
       'tabs.aria': 'Chức năng chính',
@@ -361,7 +362,21 @@
       'dup.deleteDoneOk': 'Đã xóa {count} file trùng lặp, giải phóng {size} dung lượng.',
       'dup.deleteWithErrors': 'Đã xóa {count} file ({size}), nhưng có {errors} file không xóa được.',
       'dup.kindImage': 'ẢNH',
-      'dup.kindVideo': 'VIDEO'
+      'dup.kindVideo': 'VIDEO',
+
+      'vault.step1Title': '1. Tải toàn bộ trang (R34 / Pawchive)',
+      'vault.step1Hint': 'Nhập mỗi dòng 1 link trang tìm kiếm, tag, tác giả hoặc bài viết (hỗ trợ <code>rule34.xxx</code>, <code>pawchive.pw</code>...). Nhấn <code>Ctrl+Shift+H</code> hoặc bấm 5 lần logo X20 để ẩn lại.',
+      'vault.urlsLabel': 'Danh sách URL (mỗi dòng 1 link)',
+      'vault.urlsPlaceholder': 'Ví dụ:\nhttps://rule34.xxx/index.php?page=post&s=list&tags=...\nhttps://pawchive.pw/...',
+      'vault.outputPlaceholder': 'Chọn thư mục lưu file tải về...',
+      'vault.limit0': 'Toàn bộ trang (Không giới hạn)',
+      'vault.limit50': 'Tối đa 50 file',
+      'vault.limit200': 'Tối đa 200 file',
+      'vault.limit500': 'Tối đa 500 file',
+      'vault.downloadBtn': 'Tải toàn bộ trang',
+      'vault.progressTitle': 'Tiến trình tải trang',
+      'vault.enterUrlsWarn': 'Vui lòng nhập ít nhất 1 đường dẫn r34 hoặc pawchive.',
+      'vault.jobCompletedBanner': 'Đã tải xong toàn bộ từ {done} đường dẫn.'
     },
 
     en: {
@@ -371,6 +386,7 @@
       'tabs.comic': 'CBZ / CBR → Images (X20)',
       'tabs.social': 'Download IG / FB / X',
       'tabs.duplicates': 'Duplicate Finder',
+      'tabs.vault': 'Vault',
       'app.lang.label': 'Language',
 
       'tabs.aria': 'Main features',
@@ -722,7 +738,21 @@
       'dup.deleteDoneOk': 'Deleted {count} duplicate file(s), freeing {size}.',
       'dup.deleteWithErrors': 'Deleted {count} file(s) ({size}), with {errors} error(s).',
       'dup.kindImage': 'IMAGE',
-      'dup.kindVideo': 'VIDEO'
+      'dup.kindVideo': 'VIDEO',
+
+      'vault.step1Title': '1. Full-Page Downloader (R34 / Pawchive)',
+      'vault.step1Hint': 'One URL per line (supports tags, creator pages, posts on <code>rule34.xxx</code>, <code>pawchive.pw</code>...). Press <code>Ctrl+Shift+H</code> or click X20 logo 5 times to hide.',
+      'vault.urlsLabel': 'URLs list (one per line)',
+      'vault.urlsPlaceholder': 'Example:\nhttps://rule34.xxx/index.php?page=post&s=list&tags=...\nhttps://pawchive.pw/...',
+      'vault.outputPlaceholder': 'Select destination folder...',
+      'vault.limit0': 'Entire page (Unlimited)',
+      'vault.limit50': 'Max 50 items',
+      'vault.limit200': 'Max 200 items',
+      'vault.limit500': 'Max 500 items',
+      'vault.downloadBtn': 'Download entire page',
+      'vault.progressTitle': 'Page download progress',
+      'vault.enterUrlsWarn': 'Please enter at least 1 r34 or pawchive URL.',
+      'vault.jobCompletedBanner': 'Completed downloading from {done} URL(s).'
     },
 
     ru: {
@@ -732,6 +762,7 @@
       'tabs.comic': 'CBZ / CBR → Картинки (X20)',
       'tabs.social': 'Скачать IG / FB / X',
       'tabs.duplicates': 'Поиск дубликатов',
+      'tabs.vault': 'Vault',
       'app.lang.label': 'Язык',
 
       'tabs.aria': 'Основные функции',
@@ -1083,7 +1114,21 @@
       'dup.deleteDoneOk': 'Удалено {count} дубликат(ов), освобождено {size}.',
       'dup.deleteWithErrors': 'Удалено {count} файл(ов) ({size}), ошибок: {errors}.',
       'dup.kindImage': 'ФОТО',
-      'dup.kindVideo': 'ВИДЕО'
+      'dup.kindVideo': 'ВИДЕО',
+
+      'vault.step1Title': '1. Загрузка всей страницы (R34 / Pawchive)',
+      'vault.step1Hint': 'По одной ссылке в строке (теги, авторы, посты на <code>rule34.xxx</code>, <code>pawchive.pw</code>...). Нажмите <code>Ctrl+Shift+H</code> или 5 раз на логотип X20, чтобы скрыть.',
+      'vault.urlsLabel': 'Список URL (по одному на строке)',
+      'vault.urlsPlaceholder': 'Например:\nhttps://rule34.xxx/index.php?page=post&s=list&tags=...\nhttps://pawchive.pw/...',
+      'vault.outputPlaceholder': 'Выберите папку для сохранения...',
+      'vault.limit0': 'Вся страница (Без ограничений)',
+      'vault.limit50': 'Макс. 50 файлов',
+      'vault.limit200': 'Макс. 200 файлов',
+      'vault.limit500': 'Макс. 500 файлов',
+      'vault.downloadBtn': 'Скачать всю страницу',
+      'vault.progressTitle': 'Ход загрузки страницы',
+      'vault.enterUrlsWarn': 'Введите хотя бы одну ссылку r34 или pawchive.',
+      'vault.jobCompletedBanner': 'Загрузка с {done} ссылок завершена.'
     }
   };
 

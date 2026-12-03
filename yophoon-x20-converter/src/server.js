@@ -313,9 +313,36 @@ async function handleApi(req, res, urlObj) {
       maxItems: body.maxItems,
       cookieMode: body.cookieMode,
       cookieBrowser: body.cookieBrowser,
-      cookieFile: body.cookieFile
+      cookieFile: body.cookieFile,
+      allowArchive: false
     });
     return sendJson(res, 202, job);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/vault/download') {
+    const body = await readJsonBody(req);
+    const job = await socialJobManager.startJob({
+      urlsText: body.urlsText,
+      outputDir: body.outputDir,
+      mediaType: body.mediaType,
+      maxItems: body.maxItems,
+      cookieMode: body.cookieMode,
+      cookieBrowser: body.cookieBrowser,
+      cookieFile: body.cookieFile,
+      allowArchive: true
+    });
+    return sendJson(res, 202, job);
+  }
+
+  const vaultJobMatch = pathname.match(/^\/api\/vault\/jobs\/([^/]+?)(?:\/(events|cancel))?$/);
+  if (vaultJobMatch) {
+    return handleJobLifecycle(
+      req,
+      res,
+      socialJobManager,
+      decodeURIComponent(vaultJobMatch[1]),
+      vaultJobMatch[2]
+    );
   }
 
   const socialJobMatch = pathname.match(/^\/api\/social\/jobs\/([^/]+?)(?:\/(events|cancel))?$/);

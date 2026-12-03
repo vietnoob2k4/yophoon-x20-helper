@@ -47,7 +47,14 @@ const state = {
   socialPollTimer: null,
 
   dupScanResult: null,
-  selectedDupPaths: new Set()
+  selectedDupPaths: new Set(),
+
+  vaultUnlocked: false,
+  lastVaultJob: null,
+  activeVaultJobId: null,
+  activeVaultOutputFolder: null,
+  vaultEventSource: null,
+  vaultPollTimer: null
 };
 
 const els = {
@@ -263,6 +270,32 @@ const els = {
   dupDeleteSelectedBtn: document.getElementById('dupDeleteSelectedBtn'),
   dupGroupsList: document.getElementById('dupGroupsList'),
 
+  brandIcon: document.querySelector('.brand-icon'),
+  vaultTabBtn: document.getElementById('vaultTabBtn'),
+  vaultTabPanel: document.getElementById('vaultTabPanel'),
+  vaultToolingBadge: document.getElementById('vaultToolingBadge'),
+  vaultDownloadForm: document.getElementById('vaultDownloadForm'),
+  vaultUrlsInput: document.getElementById('vaultUrlsInput'),
+  vaultOutputInput: document.getElementById('vaultOutputInput'),
+  vaultBrowseBtn: document.getElementById('vaultBrowseBtn'),
+  vaultDownloadBtn: document.getElementById('vaultDownloadBtn'),
+  vaultMediaType: document.getElementById('vaultMediaType'),
+  vaultMaxItems: document.getElementById('vaultMaxItems'),
+  vaultCookieMode: document.getElementById('vaultCookieMode'),
+  vaultCookieBrowserWrap: document.getElementById('vaultCookieBrowserWrap'),
+  vaultCookieBrowser: document.getElementById('vaultCookieBrowser'),
+  vaultCookieFileWrap: document.getElementById('vaultCookieFileWrap'),
+  vaultCookieFileInput: document.getElementById('vaultCookieFileInput'),
+  vaultCookieBrowseBtn: document.getElementById('vaultCookieBrowseBtn'),
+  vaultAlertBanner: document.getElementById('vaultAlertBanner'),
+  vaultProgressCard: document.getElementById('vaultProgressCard'),
+  vaultJobSummaryText: document.getElementById('vaultJobSummaryText'),
+  vaultOpenOutputFolderBtn: document.getElementById('vaultOpenOutputFolderBtn'),
+  vaultCancelJobBtn: document.getElementById('vaultCancelJobBtn'),
+  vaultOverallProgressBar: document.getElementById('vaultOverallProgressBar'),
+  vaultOverallProgressLabel: document.getElementById('vaultOverallProgressLabel'),
+  vaultJobItemsList: document.getElementById('vaultJobItemsList'),
+
   folderModal: document.getElementById('folderModal'),
   closeFolderModalX: document.getElementById('closeFolderModalX'),
   cancelFolderModalBtn: document.getElementById('cancelFolderModalBtn'),
@@ -393,17 +426,20 @@ function renderHealthBadge() {
   }
 
   const st = state.healthData.socialTooling;
-  if (st && els.socialToolingBadge) {
-    if (st.ytDlp?.available && st.galleryDl?.available) {
-      els.socialToolingBadge.textContent = t('social.toolingReady');
-      els.socialToolingBadge.className = 'status-pill status-ok';
-    } else if (st.ytDlp?.available || st.galleryDl?.available) {
-      const tool = st.ytDlp?.available ? 'yt-dlp' : 'gallery-dl';
-      els.socialToolingBadge.textContent = t('social.toolingPartial', { tool });
-      els.socialToolingBadge.className = 'status-pill status-warn';
-    } else {
-      els.socialToolingBadge.textContent = t('social.toolingMissing');
-      els.socialToolingBadge.className = 'status-pill status-err';
+  if (st) {
+    for (const badge of [els.socialToolingBadge, els.vaultToolingBadge]) {
+      if (!badge) continue;
+      if (st.ytDlp?.available && st.galleryDl?.available) {
+        badge.textContent = t('social.toolingReady');
+        badge.className = 'status-pill status-ok';
+      } else if (st.ytDlp?.available || st.galleryDl?.available) {
+        const tool = st.ytDlp?.available ? 'yt-dlp' : 'gallery-dl';
+        badge.textContent = t('social.toolingPartial', { tool });
+        badge.className = 'status-pill status-warn';
+      } else {
+        badge.textContent = t('social.toolingMissing');
+        badge.className = 'status-pill status-err';
+      }
     }
   }
 }
@@ -2629,6 +2665,221 @@ async function deleteSelectedDuplicates() {
   }
 }
 
+/* Hidden Vault Tab (R34 / Pawchive) */
+function setVaultUnlocked(unlocked, switchToIt = false) {
+  state.vaultUnlocked = Boolean(unlocked);
+  els.vaultTabBtn.classList.toggle('hidden', !state.vaultUnlocked);
+  if (state.vaultUnlocked && switchToIt) {
+    switchAppTab('vault');
+  } else if (!state.vaultUnlocked && state.activeAppTab === 'vault') {
+    switchAppTab('video');
+  }
+}
+
+function showVaultBanner(kind, message) {
+  els.vaultAlertBanner.className = `alert-banner ${kind}`;
+  els.vaultAlertBanner.innerHTML = `<div>${escapeHtml(message)}</div>`;
+  els.vaultAlertBanner.classList.remove('hidden');
+}
+
+function hideVaultBanner() {
+  els.vaultAlertBanner.classList.add('hidden');
+  els.vaultAlertBanner.innerHTML = '';
+}
+
+function renderVaultJobState(job) {
+  if (!job) return;
+  state.lastVaultJob = job;
+  if (job.outputFolder) state.activeVaultOutputFolder = job.outputFolder;
+  els.vaultProgressCard.classList.remove('hidden');
+
+  const total = job.total || 1;
+  const doneCount = job.items.filter(
+    (i) => i.status === 'done' || i.status === 'failed' || i.status === 'cancelled'
+  ).length;
+  const overall = Math.min(100, Math.round((doneCount / total) * 100));
+
+  els.vaultOverallProgressBar.style.width = `${overall}%`;
+  els.vaultOverallProgressLabel.textContent = `${overall}%`;
+
+  const isRunning = job.status === 'running' || job.status === 'cancelling';
+  els.vaultCancelJobBtn.classList.toggle('hidden', !isRunning);
+  els.vaultCancelJobBtn.disabled = job.status === 'cancelling';
+  els.vaultOpenOutputFolderBtn.classList.toggle('hidden', isRunning);
+
+  if (job.status === 'running') {
+    const activeIdx = job.items.findIndex((i) => i.status === 'downloading');
+    const stepNum = activeIdx >= 0 ? activeIdx + 1 : job.completedCount + 1;
+    els.vaultJobSummaryText.textContent = t('social.jobRunning', {
+      step: stepNum,
+      total,
+      done: job.completedCount
+    });
+  } else if (job.status === 'cancelling') {
+    els.vaultJobSummaryText.textContent = t('social.jobCancelling');
+  } else if (job.status === 'completed') {
+    els.vaultJobSummaryText.textContent = t('social.jobCompleted', { done: job.completedCount, total });
+    showVaultBanner('ok', t('vault.jobCompletedBanner', { done: job.completedCount }));
+  } else if (job.status === 'cancelled') {
+    els.vaultJobSummaryText.textContent = t('social.jobCancelled', { done: job.completedCount, total });
+    showVaultBanner('warn', t('social.jobCancelledBanner'));
+  } else {
+    els.vaultJobSummaryText.textContent = t('social.jobEnded', {
+      done: job.completedCount,
+      failed: job.failedCount
+    });
+    showVaultBanner('warn', t('social.jobFailedBanner', { failed: job.failedCount }));
+  }
+
+  els.vaultJobItemsList.innerHTML = job.items
+    .map((item) => {
+      let pillClass = 'status-neutral';
+      let statusText = t('common.pending');
+      if (item.status === 'downloading') {
+        pillClass = 'status-info';
+        statusText = t('social.itemDownloading', { count: item.downloadedCount || 0 });
+      } else if (item.status === 'done') {
+        pillClass = 'status-ok';
+        statusText = t('social.itemDone', { count: item.downloadedCount || 0 });
+      } else if (item.status === 'failed') {
+        pillClass = 'status-err';
+        statusText = t('common.failed');
+      } else if (item.status === 'cancelled') {
+        pillClass = 'status-warn';
+        statusText = t('common.cancelled');
+      }
+
+      const pct = item.status === 'done' ? 100 : item.status === 'downloading' ? 50 : 0;
+      return `
+        <div class="job-item" data-url="${escapeHtml(item.url)}">
+          <div class="job-item-top">
+            <div>
+              <div class="file-name">[${escapeHtml(item.platform.toUpperCase())}] ${escapeHtml(item.url)}</div>
+              <div class="file-sub mono-text" data-role="msg">${escapeHtml(item.lastMessage || '')}</div>
+            </div>
+            <span class="status-pill ${pillClass}" data-role="status">${escapeHtml(statusText)}</span>
+          </div>
+          <div class="job-item-progress-row">
+            <div class="progress-bar-track">
+              <div class="progress-bar-fill" data-role="bar" style="width: ${pct}%"></div>
+            </div>
+          </div>
+          ${item.error ? `<div class="file-sub" style="color:#fca5a5;">${escapeHtml(item.error)}</div>` : ''}
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function updateVaultItemProgressInPlace(prog) {
+  const row = Array.from(els.vaultJobItemsList.querySelectorAll('.job-item')).find(
+    (el) => el.dataset.url === prog.url
+  );
+  if (!row) return;
+  const statusEl = row.querySelector('[data-role="status"]');
+  const msgEl = row.querySelector('[data-role="msg"]');
+  if (statusEl) {
+    statusEl.textContent = t('social.itemDownloading', { count: prog.downloadedCount || 0 });
+  }
+  if (msgEl && prog.lastMessage) {
+    msgEl.textContent = prog.lastMessage;
+  }
+}
+
+function stopVaultJobListeners() {
+  if (state.vaultEventSource) {
+    state.vaultEventSource.close();
+    state.vaultEventSource = null;
+  }
+  if (state.vaultPollTimer) {
+    clearInterval(state.vaultPollTimer);
+    state.vaultPollTimer = null;
+  }
+}
+
+function subscribeToVaultJob(jobId) {
+  stopVaultJobListeners();
+  let currentJob = null;
+
+  const es = new EventSource(`/api/vault/jobs/${encodeURIComponent(jobId)}/events`);
+  state.vaultEventSource = es;
+
+  es.addEventListener('job_update', (e) => {
+    currentJob = JSON.parse(e.data);
+    renderVaultJobState(currentJob);
+  });
+
+  es.addEventListener('file_progress', (e) => {
+    const prog = JSON.parse(e.data);
+    updateVaultItemProgressInPlace(prog);
+  });
+
+  es.addEventListener('job_done', (e) => {
+    currentJob = JSON.parse(e.data);
+    renderVaultJobState(currentJob);
+    stopVaultJobListeners();
+  });
+
+  es.onerror = () => {
+    if (!state.vaultPollTimer) {
+      state.vaultPollTimer = setInterval(async () => {
+        try {
+          const latest = await apiJson(`/api/vault/jobs/${encodeURIComponent(jobId)}`);
+          currentJob = latest;
+          renderVaultJobState(latest);
+          if (latest.status !== 'running' && latest.status !== 'cancelling') {
+            stopVaultJobListeners();
+          }
+        } catch {
+          stopVaultJobListeners();
+        }
+      }, 1500);
+    }
+  };
+}
+
+async function startVaultDownload() {
+  const urlsText = els.vaultUrlsInput.value.trim();
+  const outputDir = els.vaultOutputInput.value.trim();
+  if (!urlsText) {
+    showVaultBanner('warn', t('vault.enterUrlsWarn'));
+    return;
+  }
+  if (!outputDir) {
+    showVaultBanner('warn', t('social.enterOutputWarn'));
+    return;
+  }
+
+  hideVaultBanner();
+  els.vaultDownloadBtn.disabled = true;
+  els.vaultDownloadBtn.textContent = t('social.startingBtn');
+
+  try {
+    const job = await apiJson('/api/vault/download', {
+      method: 'POST',
+      body: JSON.stringify({
+        urlsText,
+        outputDir,
+        mediaType: els.vaultMediaType.value,
+        maxItems: Number(els.vaultMaxItems.value),
+        cookieMode: els.vaultCookieMode.value,
+        cookieBrowser: els.vaultCookieBrowser.value,
+        cookieFile: els.vaultCookieFileInput.value.trim()
+      })
+    });
+
+    state.activeVaultJobId = job.id;
+    renderVaultJobState(job);
+    subscribeToVaultJob(job.id);
+    els.vaultProgressCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    showVaultBanner('err', err.message);
+  } finally {
+    els.vaultDownloadBtn.disabled = false;
+    els.vaultDownloadBtn.textContent = t('vault.downloadBtn');
+  }
+}
+
 function switchAppTab(tabName) {
   state.activeAppTab = tabName;
   els.appTabBtns.forEach((btn) => {
@@ -2642,6 +2893,7 @@ function switchAppTab(tabName) {
   els.comicTabPanel.classList.toggle('hidden', tabName !== 'comic');
   els.socialTabPanel.classList.toggle('hidden', tabName !== 'social');
   els.duplicatesTabPanel.classList.toggle('hidden', tabName !== 'duplicates');
+  els.vaultTabPanel.classList.toggle('hidden', tabName !== 'vault');
 }
 
 /* Event Bindings */
@@ -2941,6 +3193,70 @@ els.dupClearSelectionBtn.addEventListener('click', () => {
 });
 els.dupDeleteSelectedBtn.addEventListener('click', deleteSelectedDuplicates);
 
+/* Hidden Vault Unlock & Event Bindings */
+let brandClickCount = 0;
+let brandClickResetTimer = null;
+if (els.brandIcon) {
+  els.brandIcon.addEventListener('click', () => {
+    brandClickCount += 1;
+    clearTimeout(brandClickResetTimer);
+    brandClickResetTimer = setTimeout(() => {
+      brandClickCount = 0;
+    }, 2500);
+    if (brandClickCount >= 5) {
+      brandClickCount = 0;
+      setVaultUnlocked(!state.vaultUnlocked, !state.vaultUnlocked);
+    }
+  });
+}
+
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'h') {
+    e.preventDefault();
+    setVaultUnlocked(!state.vaultUnlocked, !state.vaultUnlocked);
+  }
+});
+
+if (window.location.hash === '#vault') {
+  setVaultUnlocked(true, true);
+}
+
+els.vaultBrowseBtn.addEventListener('click', () => openFolderModal(els.vaultOutputInput));
+els.vaultCookieBrowseBtn.addEventListener('click', () =>
+  openFolderModal(els.vaultCookieFileInput, { extensions: ['.txt'] })
+);
+els.vaultCookieMode.addEventListener('change', () => {
+  const mode = els.vaultCookieMode.value;
+  els.vaultCookieBrowserWrap.classList.toggle('hidden', mode !== 'browser');
+  els.vaultCookieFileWrap.classList.toggle('hidden', mode !== 'file');
+});
+els.vaultDownloadForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  startVaultDownload();
+});
+els.vaultCancelJobBtn.addEventListener('click', async () => {
+  if (!state.activeVaultJobId) return;
+  try {
+    await apiJson(`/api/vault/jobs/${encodeURIComponent(state.activeVaultJobId)}/cancel`, {
+      method: 'POST'
+    });
+  } catch (err) {
+    showVaultBanner('err', err.message);
+  }
+});
+els.vaultOpenOutputFolderBtn.addEventListener('click', async () => {
+  const target = state.activeVaultOutputFolder || els.vaultOutputInput.value.trim();
+  if (!target) return;
+  try {
+    await apiJson('/api/open-folder', {
+      method: 'POST',
+      body: JSON.stringify({ folderPath: target })
+    });
+  } catch (err) {
+    showVaultBanner('err', err.message);
+  }
+});
+
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (!els.confirmModal.classList.contains('hidden')) closeConfirmModal();
@@ -2989,6 +3305,7 @@ window.addEventListener('x20-lang-changed', () => {
   if (state.lastComicJob) renderComicJobState(state.lastComicJob);
   if (state.lastSocialJob) renderSocialJobState(state.lastSocialJob);
   if (state.dupScanResult) renderDuplicateResults();
+  if (state.lastVaultJob) renderVaultJobState(state.lastVaultJob);
   if (!els.confirmModal.classList.contains('hidden')) updateConfirmSelectionUI();
   if (!els.mangaConfirmModal.classList.contains('hidden')) updateMangaModalSelectionUI();
   if (!els.pdfConfirmModal.classList.contains('hidden')) updatePdfModalSelectionUI();

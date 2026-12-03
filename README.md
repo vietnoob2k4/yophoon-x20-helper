@@ -2,13 +2,25 @@
 
 [Tiếng Việt](README.md) | [English](README.en.md) | [Русский](README.ru.md)
 
-Công cụ Node.js kèm giao diện web gồm 4 tab hỗ trợ máy nghe nhạc **Yophoon X20** và **Benjie K8**:
+Công cụ Node.js kèm giao diện web hỗ trợ máy nghe nhạc **Yophoon X20** và **Benjie K8**:
 
 1. **Tab Chuyển đổi Video (MP4):** Quét thư mục video, phát hiện file không tương thích với X20, hiển thị modal liệt kê lý do chi tiết và chuyển đổi hàng loạt sang MP4 (`H.264 Main L3.1`, `yuv420p` 8-bit, `AAC Stereo`, `≤ 30fps`, `800×480` hoặc `720p`).
 2. **Tab Đổi tên Ảnh / Manga (`01, 02...`):** Quét toàn bộ thư mục gốc chứa nhiều bộ truyện (ví dụ `I:\IMG\manga`), tự động phát hiện mọi thư mục truyện và thư mục chương con có ảnh đánh số `1, 2... 10`, hiển thị modal xác nhận và đổi tên hàng loạt thành `01..99`, `001..999`, `0001..9999` hoặc tới `00001..10000+` (5 chữ số) để Yophoon sắp xếp đúng thứ tự.
 3. **Tab Chuyển PDF → Ảnh (`01, 02...`):** Chọn 1 file PDF hoặc cả thư mục chứa nhiều file PDF, tự động xuất từng trang thành danh sách ảnh JPG/PNG đánh số đúng thứ tự (`01.jpg`, `02.jpg`... hoặc đệm tối đa 5 chữ số tới `10000+`) và chuẩn hóa tên thư mục truyện (`Tap 1 → Tap_01`).
 
 4. **Tab CBZ / CBR → Ảnh:** Giải nén truyện thành ảnh đánh số, tối ưu kích thước theo dòng máy, nén JPG/PNG và tùy chọn cắt đôi trang ngang.
+5. **Tab Tải IG / FB / X:** Tải ảnh và video hàng loạt từ nhiều link Instagram, Facebook hoặc X (hỗ trợ giới hạn số lượng và cookies đăng nhập từ trình duyệt / `cookies.txt`).
+6. **Tab Quét Ảnh / Video trùng:** Quét cả thư mục con để tìm ảnh và video trùng lặp chính xác theo nội dung (Size → Hash 64KB đầu/cuối → SHA-256), hiển thị thumbnail + đường dẫn đầy đủ, mở thư mục chứa và chọn xóa các bản thừa.
+
+## Chức năng ẩn (Vault — R34 / Pawchive)
+
+Ứng dụng có một tab ẩn mặc định không hiển thị trên thanh điều hướng (và tự ẩn lại khi tải lại trang):
+
+- **Cách bật / tắt:**
+  - Nhấn tổ hợp phím **`Ctrl + Shift + H`** (hoặc **`Cmd + Shift + H`** trên macOS).
+  - Hoặc bấm **5 lần liên tiếp** vào logo **`X20`** ở góc trên bên trái.
+  - Hoặc truy cập trực tiếp **`http://127.0.0.1:3456/#vault`**.
+- **Tính năng:** Tải hàng loạt toàn bộ trang (tag, tác giả, bài viết) từ `rule34.xxx` / `rule34.paheal.net` / `rule34.us` / `rule34video.com` và `pawchive.pw` / `pawchive.st` / `pawchive.net` / `pawchive.com` bằng `gallery-dl` & `yt-dlp` (mặc định tải toàn bộ không giới hạn, hỗ trợ lọc Ảnh / Video / Cả hai và cookies).
 
 ## Chọn dòng máy
 
@@ -24,6 +36,7 @@ Cấu hình K8 chưa được xác nhận trên máy thật. Hãy thử một đ
 
 - **Node.js** >= 18
 - **FFmpeg** và **FFprobe** có sẵn trong biến môi trường `PATH` (chỉ cần cho tab Video; tab đổi tên Manga & chuyển PDF → Ảnh chạy trực tiếp bằng Node.js + `mupdf`)
+- **yt-dlp** và **gallery-dl** có sẵn trong `PATH` (chỉ cần cho tab Tải IG / FB / X và tab ẩn Vault; `start.sh` sẽ tự kiểm tra và cài đặt nếu thiếu)
 
 ## Cách chạy
 

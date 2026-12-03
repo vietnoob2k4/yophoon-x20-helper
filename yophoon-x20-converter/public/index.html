@@ -57,6 +57,9 @@
       <button type="button" class="app-tab-btn" data-app-tab="duplicates" role="tab" aria-selected="false" data-i18n="tabs.duplicates">
         Quét Ảnh / Video trùng
       </button>
+      <button type="button" id="vaultTabBtn" class="app-tab-btn hidden" data-app-tab="vault" role="tab" aria-selected="false" data-i18n="tabs.vault">
+        Vault
+      </button>
     </nav>
 
     <main class="main-content">
@@ -891,6 +894,132 @@
 
             <div id="dupGroupsList" class="manga-groups-list"></div>
           </div>
+        </section>
+      </div>
+
+      <!-- Hidden Tab: Vault (R34 / Pawchive Full-Page Downloader) -->
+      <div id="vaultTabPanel" class="tab-panel hidden">
+        <section class="card control-card">
+          <div class="card-header">
+            <div>
+              <h2 data-i18n="vault.step1Title">1. Tải toàn bộ trang (R34 / Pawchive)</h2>
+              <p class="hint-text" data-i18n-html="vault.step1Hint">Nhập mỗi dòng 1 link trang tìm kiếm, tag, tác giả hoặc bài viết (hỗ trợ <code>rule34.xxx</code>, <code>pawchive.pw</code>...). Nhấn <code>Ctrl+Shift+H</code> hoặc bấm 5 lần logo X20 để ẩn lại.</p>
+            </div>
+            <span id="vaultToolingBadge" class="status-pill status-neutral" data-i18n="social.toolingChecking">Đang kiểm tra yt-dlp / gallery-dl...</span>
+          </div>
+
+          <form id="vaultDownloadForm" class="scan-form">
+            <label class="field">
+              <span class="field-label" data-i18n="vault.urlsLabel">Danh sách URL (mỗi dòng 1 link)</span>
+              <textarea
+                id="vaultUrlsInput"
+                class="text-area-input"
+                data-i18n-placeholder="vault.urlsPlaceholder"
+                placeholder="Ví dụ:&#10;https://rule34.xxx/index.php?page=post&s=list&tags=...&#10;https://pawchive.pw/..."
+                required
+              ></textarea>
+            </label>
+
+            <div class="folder-input-row">
+              <input
+                id="vaultOutputInput"
+                type="text"
+                class="text-input"
+                data-i18n-placeholder="vault.outputPlaceholder"
+                placeholder="Chọn thư mục lưu file tải về..."
+                autocomplete="off"
+                required
+              />
+              <button type="button" id="vaultBrowseBtn" class="btn btn-secondary" data-i18n="common.browseFolder">
+                Chọn thư mục...
+              </button>
+              <button type="submit" id="vaultDownloadBtn" class="btn btn-primary" data-i18n="vault.downloadBtn">
+                Tải toàn bộ trang
+              </button>
+            </div>
+
+            <div class="options-grid">
+              <label class="field">
+                <span class="field-label" data-i18n="social.mediaTypeLabel">Loại nội dung muốn tải</span>
+                <select id="vaultMediaType" class="select-input">
+                  <option value="both" data-i18n="social.mediaBoth">Cả Ảnh & Video (gallery-dl)</option>
+                  <option value="image" data-i18n="social.mediaImage">Chỉ tải Ảnh (gallery-dl)</option>
+                  <option value="video" data-i18n="social.mediaVideo">Chỉ tải Video (yt-dlp)</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span class="field-label" data-i18n="social.maxItemsLabel">Giới hạn số file mỗi link</span>
+                <select id="vaultMaxItems" class="select-input">
+                  <option value="0" data-i18n="vault.limit0">Toàn bộ trang (Không giới hạn)</option>
+                  <option value="50" data-i18n="vault.limit50">Tối đa 50 file</option>
+                  <option value="200" data-i18n="vault.limit200">Tối đa 200 file</option>
+                  <option value="500" data-i18n="vault.limit500">Tối đa 500 file</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span class="field-label" data-i18n="social.cookieModeLabel">Cookies đăng nhập (khi trang yêu cầu login)</span>
+                <select id="vaultCookieMode" class="select-input">
+                  <option value="none" data-i18n="social.cookieNone">Không dùng cookie (trang công khai)</option>
+                  <option value="browser" data-i18n="social.cookieBrowser">Lấy từ trình duyệt đang đăng nhập</option>
+                  <option value="file" data-i18n="social.cookieFile">Dùng file cookies.txt</option>
+                </select>
+              </label>
+
+              <label id="vaultCookieBrowserWrap" class="field hidden">
+                <span class="field-label" data-i18n="social.cookieBrowserLabel">Trình duyệt nguồn</span>
+                <select id="vaultCookieBrowser" class="select-input">
+                  <option value="chrome">Google Chrome</option>
+                  <option value="firefox">Firefox</option>
+                  <option value="edge">Microsoft Edge</option>
+                  <option value="brave">Brave</option>
+                </select>
+              </label>
+            </div>
+
+            <div id="vaultCookieFileWrap" class="folder-input-row hidden">
+              <input
+                id="vaultCookieFileInput"
+                type="text"
+                class="text-input"
+                data-i18n-placeholder="social.cookieFilePlaceholder"
+                placeholder="Ví dụ: /home/user/cookies.txt"
+                autocomplete="off"
+              />
+              <button type="button" id="vaultCookieBrowseBtn" class="btn btn-secondary" data-i18n="common.browseFolder">
+                Chọn thư mục...
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section id="vaultAlertBanner" class="alert-banner hidden" role="status"></section>
+
+        <section id="vaultProgressCard" class="card progress-card hidden">
+          <div class="card-header">
+            <div>
+              <h2 data-i18n="vault.progressTitle">Tiến trình tải trang</h2>
+              <p id="vaultJobSummaryText" class="hint-text" data-i18n="common.preparing">Đang chuẩn bị...</p>
+            </div>
+            <div class="header-actions">
+              <button type="button" id="vaultOpenOutputFolderBtn" class="btn btn-secondary hidden" data-i18n="common.openResultFolder">
+                Mở thư mục kết quả
+              </button>
+              <button type="button" id="vaultCancelJobBtn" class="btn btn-danger" data-i18n="social.cancelJobBtn">
+                Hủy tải
+              </button>
+            </div>
+          </div>
+
+          <div class="overall-progress-wrap">
+            <div class="progress-bar-track large">
+              <div id="vaultOverallProgressBar" class="progress-bar-fill" style="width: 0%"></div>
+            </div>
+            <span id="vaultOverallProgressLabel" class="mono-text">0%</span>
+          </div>
+
+          <div id="vaultJobItemsList" class="job-items-list"></div>
         </section>
       </div>
     </main>

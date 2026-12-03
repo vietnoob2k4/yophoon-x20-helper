@@ -4,6 +4,7 @@ import { createAppServer } from '../src/server.js';
 import {
   buildGalleryDlArgs,
   buildYtDlpArgs,
+  detectArchivePlatform,
   detectSocialPlatform,
   parseSocialUrls
 } from '../src/socialDownloader.js';
@@ -75,6 +76,25 @@ test('HTTP /api/health reports socialTooling and /api/social/download validates 
       body: JSON.stringify({ urlsText: 'https://example.com', outputDir: '/tmp/out' })
     });
     assert.equal(badRes.status, 400);
+
+    // Ensure r34 & pawchive are rejected on public /api/social/download but accepted by archive parser
+    assert.equal(detectArchivePlatform('https://rule34.xxx/index.php?page=post&s=list'), 'r34');
+    assert.equal(detectArchivePlatform('https://pawchive.pw/patreon/user/123'), 'pawchive');
+    assert.throws(() => parseSocialUrls('https://rule34.xxx/index.php?page=post&s=list'));
+    const vaultParsed = parseSocialUrls(
+      'https://rule34.xxx/index.php?page=post&s=list\nhttps://pawchive.pw/patreon/user/123',
+      { allowArchive: true }
+    );
+    assert.equal(vaultParsed.length, 2);
+    assert.equal(vaultParsed[0].platform, 'r34');
+    assert.equal(vaultParsed[1].platform, 'pawchive');
+
+    const badVaultRes = await fetch(`${baseUrl}/api/vault/download`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ urlsText: 'https://example.com', outputDir: '/tmp/out' })
+    });
+    assert.equal(badVaultRes.status, 400);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
