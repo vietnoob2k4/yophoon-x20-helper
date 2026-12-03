@@ -94,6 +94,14 @@ export function detectArchivePlatform(rawUrl) {
   ) {
     return 'pawchive';
   }
+  if (
+    host === 'imhentai.xxx' ||
+    host.endsWith('.imhentai.xxx') ||
+    host === 'imhentai.com' ||
+    host.endsWith('.imhentai.com')
+  ) {
+    return 'imhentai';
+  }
   return null;
 }
 

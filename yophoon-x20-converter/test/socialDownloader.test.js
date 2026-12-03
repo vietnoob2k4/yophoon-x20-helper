@@ -106,14 +106,16 @@ test('HTTP /api/health reports socialTooling and /api/social/download validates 
     // Ensure r34 & pawchive are rejected on public /api/social/download but accepted by archive parser
     assert.equal(detectArchivePlatform('https://rule34.xxx/index.php?page=post&s=list'), 'r34');
     assert.equal(detectArchivePlatform('https://pawchive.pw/patreon/user/123'), 'pawchive');
+    assert.equal(detectArchivePlatform('https://imhentai.xxx/gallery/123456/'), 'imhentai');
     assert.throws(() => parseSocialUrls('https://rule34.xxx/index.php?page=post&s=list'));
     const vaultParsed = parseSocialUrls(
-      'https://rule34.xxx/index.php?page=post&s=list\nhttps://pawchive.pw/patreon/user/123',
+      'https://rule34.xxx/index.php?page=post&s=list\nhttps://pawchive.pw/patreon/user/123\nhttps://imhentai.xxx/gallery/123456/',
       { allowArchive: true }
     );
-    assert.equal(vaultParsed.length, 2);
+    assert.equal(vaultParsed.length, 3);
     assert.equal(vaultParsed[0].platform, 'r34');
     assert.equal(vaultParsed[1].platform, 'pawchive');
+    assert.equal(vaultParsed[2].platform, 'imhentai');
 
     const badVaultRes = await fetch(`${baseUrl}/api/vault/download`, {
       method: 'POST',

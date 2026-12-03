@@ -367,10 +367,10 @@
       'dup.kindImage': 'ẢNH',
       'dup.kindVideo': 'VIDEO',
 
-      'vault.step1Title': '1. Tải toàn bộ trang (R34 / Pawchive)',
-      'vault.step1Hint': 'Nhập mỗi dòng 1 link trang tìm kiếm, tag, tác giả hoặc bài viết (hỗ trợ <code>rule34.xxx</code>, <code>pawchive.pw</code>...). Nhấn <code>Ctrl+Shift+H</code> hoặc bấm 5 lần logo X20 để ẩn lại.',
+      'vault.step1Title': '1. Tải toàn bộ trang (R34 / Pawchive / IMHentai)',
+      'vault.step1Hint': 'Nhập mỗi dòng 1 link trang tìm kiếm, tag, tác giả hoặc bộ truyện (hỗ trợ <code>rule34.xxx</code>, <code>pawchive.pw</code>, <code>imhentai.xxx</code>...). Nhấn <code>Ctrl+Shift+H</code> hoặc bấm 5 lần logo X20 để ẩn lại.',
       'vault.urlsLabel': 'Danh sách URL (mỗi dòng 1 link)',
-      'vault.urlsPlaceholder': 'Ví dụ:\nhttps://rule34.xxx/index.php?page=post&s=list&tags=...\nhttps://pawchive.pw/...',
+      'vault.urlsPlaceholder': 'Ví dụ:\nhttps://rule34.xxx/index.php?page=post&s=list&tags=...\nhttps://pawchive.pw/...\nhttps://imhentai.xxx/gallery/123456/',
       'vault.outputPlaceholder': 'Chọn thư mục lưu file tải về...',
       'vault.limit0': 'Toàn bộ trang (Không giới hạn)',
       'vault.limit50': 'Tối đa 50 file',
@@ -378,7 +378,7 @@
       'vault.limit500': 'Tối đa 500 file',
       'vault.downloadBtn': 'Tải toàn bộ trang',
       'vault.progressTitle': 'Tiến trình tải trang',
-      'vault.enterUrlsWarn': 'Vui lòng nhập ít nhất 1 đường dẫn r34 hoặc pawchive.',
+      'vault.enterUrlsWarn': 'Vui lòng nhập ít nhất 1 đường dẫn r34, pawchive hoặc imhentai.',
       'vault.jobCompletedBanner': 'Đã tải xong toàn bộ từ {done} đường dẫn.'
     },
 
@@ -746,10 +746,10 @@
       'dup.kindImage': 'IMAGE',
       'dup.kindVideo': 'VIDEO',
 
-      'vault.step1Title': '1. Full-Page Downloader (R34 / Pawchive)',
-      'vault.step1Hint': 'One URL per line (supports tags, creator pages, posts on <code>rule34.xxx</code>, <code>pawchive.pw</code>...). Press <code>Ctrl+Shift+H</code> or click X20 logo 5 times to hide.',
+      'vault.step1Title': '1. Full-Page Downloader (R34 / Pawchive / IMHentai)',
+      'vault.step1Hint': 'One URL per line (supports tags, creators, galleries on <code>rule34.xxx</code>, <code>pawchive.pw</code>, <code>imhentai.xxx</code>...). Press <code>Ctrl+Shift+H</code> or click X20 logo 5 times to hide.',
       'vault.urlsLabel': 'URLs list (one per line)',
-      'vault.urlsPlaceholder': 'Example:\nhttps://rule34.xxx/index.php?page=post&s=list&tags=...\nhttps://pawchive.pw/...',
+      'vault.urlsPlaceholder': 'Example:\nhttps://rule34.xxx/index.php?page=post&s=list&tags=...\nhttps://pawchive.pw/...\nhttps://imhentai.xxx/gallery/123456/',
       'vault.outputPlaceholder': 'Select destination folder...',
       'vault.limit0': 'Entire page (Unlimited)',
       'vault.limit50': 'Max 50 items',
@@ -757,7 +757,7 @@
       'vault.limit500': 'Max 500 items',
       'vault.downloadBtn': 'Download entire page',
       'vault.progressTitle': 'Page download progress',
-      'vault.enterUrlsWarn': 'Please enter at least 1 r34 or pawchive URL.',
+      'vault.enterUrlsWarn': 'Please enter at least 1 r34, pawchive, or imhentai URL.',
       'vault.jobCompletedBanner': 'Completed downloading from {done} URL(s).'
     },
 
@@ -1125,10 +1125,10 @@
       'dup.kindImage': 'ФОТО',
       'dup.kindVideo': 'ВИДЕО',
 
-      'vault.step1Title': '1. Загрузка всей страницы (R34 / Pawchive)',
-      'vault.step1Hint': 'По одной ссылке в строке (теги, авторы, посты на <code>rule34.xxx</code>, <code>pawchive.pw</code>...). Нажмите <code>Ctrl+Shift+H</code> или 5 раз на логотип X20, чтобы скрыть.',
+      'vault.step1Title': '1. Загрузка всей страницы (R34 / Pawchive / IMHentai)',
+      'vault.step1Hint': 'По одной ссылке в строке (теги, авторы, галереи на <code>rule34.xxx</code>, <code>pawchive.pw</code>, <code>imhentai.xxx</code>...). Нажмите <code>Ctrl+Shift+H</code> или 5 раз на логотип X20, чтобы скрыть.',
       'vault.urlsLabel': 'Список URL (по одному на строке)',
-      'vault.urlsPlaceholder': 'Например:\nhttps://rule34.xxx/index.php?page=post&s=list&tags=...\nhttps://pawchive.pw/...',
+      'vault.urlsPlaceholder': 'Например:\nhttps://rule34.xxx/index.php?page=post&s=list&tags=...\nhttps://pawchive.pw/...\nhttps://imhentai.xxx/gallery/123456/',
       'vault.outputPlaceholder': 'Выберите папку для сохранения...',
       'vault.limit0': 'Вся страница (Без ограничений)',
       'vault.limit50': 'Макс. 50 файлов',
@@ -1136,7 +1136,7 @@
       'vault.limit500': 'Макс. 500 файлов',
       'vault.downloadBtn': 'Скачать всю страницу',
       'vault.progressTitle': 'Ход загрузки страницы',
-      'vault.enterUrlsWarn': 'Введите хотя бы одну ссылку r34 или pawchive.',
+      'vault.enterUrlsWarn': 'Введите хотя бы одну ссылку r34, pawchive или imhentai.',
       'vault.jobCompletedBanner': 'Загрузка с {done} ссылок завершена.'
     }
   };
