@@ -243,6 +243,8 @@ const els = {
   socialCookieFileWrap: document.getElementById('socialCookieFileWrap'),
   socialCookieFileInput: document.getElementById('socialCookieFileInput'),
   socialCookieBrowseBtn: document.getElementById('socialCookieBrowseBtn'),
+  socialCookiePasteWrap: document.getElementById('socialCookiePasteWrap'),
+  socialCookiePasteInput: document.getElementById('socialCookiePasteInput'),
   socialAlertBanner: document.getElementById('socialAlertBanner'),
   socialProgressCard: document.getElementById('socialProgressCard'),
   socialJobSummaryText: document.getElementById('socialJobSummaryText'),
@@ -287,6 +289,8 @@ const els = {
   vaultCookieFileWrap: document.getElementById('vaultCookieFileWrap'),
   vaultCookieFileInput: document.getElementById('vaultCookieFileInput'),
   vaultCookieBrowseBtn: document.getElementById('vaultCookieBrowseBtn'),
+  vaultCookiePasteWrap: document.getElementById('vaultCookiePasteWrap'),
+  vaultCookiePasteInput: document.getElementById('vaultCookiePasteInput'),
   vaultAlertBanner: document.getElementById('vaultAlertBanner'),
   vaultProgressCard: document.getElementById('vaultProgressCard'),
   vaultJobSummaryText: document.getElementById('vaultJobSummaryText'),
@@ -2405,7 +2409,8 @@ async function startSocialDownload() {
         maxItems: Number(els.socialMaxItems.value),
         cookieMode: els.socialCookieMode.value,
         cookieBrowser: els.socialCookieBrowser.value,
-        cookieFile: els.socialCookieFileInput.value.trim()
+        cookieFile: els.socialCookieFileInput.value.trim(),
+        cookieText: els.socialCookiePasteInput.value.trim()
       })
     });
 
@@ -2864,7 +2869,8 @@ async function startVaultDownload() {
         maxItems: Number(els.vaultMaxItems.value),
         cookieMode: els.vaultCookieMode.value,
         cookieBrowser: els.vaultCookieBrowser.value,
-        cookieFile: els.vaultCookieFileInput.value.trim()
+        cookieFile: els.vaultCookieFileInput.value.trim(),
+        cookieText: els.vaultCookiePasteInput.value.trim()
       })
     });
 
@@ -3149,6 +3155,7 @@ els.socialCookieMode.addEventListener('change', () => {
   const mode = els.socialCookieMode.value;
   els.socialCookieBrowserWrap.classList.toggle('hidden', mode !== 'browser');
   els.socialCookieFileWrap.classList.toggle('hidden', mode !== 'file');
+  els.socialCookiePasteWrap.classList.toggle('hidden', mode !== 'paste');
 });
 els.socialDownloadForm.addEventListener('submit', (e) => {
   e.preventDefault();
@@ -3229,6 +3236,7 @@ els.vaultCookieMode.addEventListener('change', () => {
   const mode = els.vaultCookieMode.value;
   els.vaultCookieBrowserWrap.classList.toggle('hidden', mode !== 'browser');
   els.vaultCookieFileWrap.classList.toggle('hidden', mode !== 'file');
+  els.vaultCookiePasteWrap.classList.toggle('hidden', mode !== 'paste');
 });
 els.vaultDownloadForm.addEventListener('submit', (e) => {
   e.preventDefault();

@@ -1,5 +1,7 @@
 import { execFile, spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { cleanPathInput } from './config.js';
@@ -147,6 +149,38 @@ export async function checkSocialTooling() {
   };
 }
 
+export function isNetscapeCookiesText(rawText) {
+  const text = String(rawText || '').trim();
+  if (!text) return false;
+  if (/^#\s*(Netscape|HTTP)\s+Cookie\s+File/im.test(text)) return true;
+  // Check for Netscape 7-column tab-separated line
+  return text.split(/\r?\n/).some((line) => {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) return false;
+    return trimmed.split('\t').length >= 7;
+  });
+}
+
+function appendStaticCookieArgs(args, options, toolName) {
+  if (options.cookieMode === 'browser' && ALLOWED_COOKIES_BROWSERS.has(options.cookieBrowser)) {
+    args.push('--cookies-from-browser', options.cookieBrowser);
+  } else if (options.cookieMode === 'file' && options.cookieFile) {
+    args.push('--cookies', path.resolve(cleanPathInput(options.cookieFile)));
+  } else if (options.cookieMode === 'paste' && options.cookieText) {
+    const text = String(options.cookieText).trim();
+    if (!isNetscapeCookiesText(text)) {
+      const cleaned = text.replace(/^cookie:\s*/i, '').replace(/[\r\n]+/g, '; ').trim();
+      if (cleaned) {
+        if (toolName === 'yt-dlp') {
+          args.push('--add-header', `Cookie:${cleaned}`);
+        } else {
+          args.push('-o', `headers.Cookie=${cleaned}`);
+        }
+      }
+    }
+  }
+}
+
 /**
  * Build CLI arguments for yt-dlp.
  */
@@ -167,11 +201,7 @@ export function buildYtDlpArgs(url, options = {}) {
     args.push('--max-downloads', String(maxItems));
   }
 
-  if (options.cookieMode === 'browser' && ALLOWED_COOKIES_BROWSERS.has(options.cookieBrowser)) {
-    args.push('--cookies-from-browser', options.cookieBrowser);
-  } else if (options.cookieMode === 'file' && options.cookieFile) {
-    args.push('--cookies', path.resolve(cleanPathInput(options.cookieFile)));
-  }
+  appendStaticCookieArgs(args, options, 'yt-dlp');
 
   args.push(url);
   return args;
@@ -194,11 +224,7 @@ export function buildGalleryDlArgs(url, options = {}) {
     args.push('--filter', "extension not in ('mp4', 'webm', 'mov', 'm4v')");
   }
 
-  if (options.cookieMode === 'browser' && ALLOWED_COOKIES_BROWSERS.has(options.cookieBrowser)) {
-    args.push('--cookies-from-browser', options.cookieBrowser);
-  } else if (options.cookieMode === 'file' && options.cookieFile) {
-    args.push('--cookies', path.resolve(cleanPathInput(options.cookieFile)));
-  }
+  appendStaticCookieArgs(args, options, 'gallery-dl');
 
   args.push(url);
   return args;
@@ -283,35 +309,51 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
   const tooling = await checkSocialTooling();
   const mediaType = options.mediaType || SOCIAL_MEDIA_TYPES.BOTH;
 
+  // If user pasted Netscape cookies.txt content, write to a secure temp file and clean up afterwards
+  let tempCookieFile = null;
+  let effectiveOptions = options;
+  if (options.cookieMode === 'paste' && options.cookieText && isNetscapeCookiesText(options.cookieText)) {
+    tempCookieFile = path.join(os.tmpdir(), `yophoon-cookies-${crypto.randomUUID()}.txt`);
+    await fs.writeFile(tempCookieFile, String(options.cookieText), { encoding: 'utf8', mode: 0o600 });
+    effectiveOptions = {
+      ...options,
+      cookieMode: 'file',
+      cookieFile: tempCookieFile
+    };
+  }
+
   let bin;
   let args;
   let toolName;
 
   if (mediaType === SOCIAL_MEDIA_TYPES.VIDEO) {
     if (!tooling.ytDlp.available) {
+      if (tempCookieFile) await fs.unlink(tempCookieFile).catch(() => {});
       throw new Error('Chưa cài đặt yt-dlp. Vui lòng cài yt-dlp (hoặc chạy lại ./start.sh).');
     }
     toolName = 'yt-dlp';
     bin = YTDLP_BIN;
-    args = buildYtDlpArgs(item.url, options);
+    args = buildYtDlpArgs(item.url, effectiveOptions);
   } else if (mediaType === SOCIAL_MEDIA_TYPES.IMAGE) {
     if (!tooling.galleryDl.available) {
+      if (tempCookieFile) await fs.unlink(tempCookieFile).catch(() => {});
       throw new Error('Chưa cài đặt gallery-dl. Vui lòng cài gallery-dl (hoặc chạy lại ./start.sh).');
     }
     toolName = 'gallery-dl';
     bin = GALLERYDL_BIN;
-    args = buildGalleryDlArgs(item.url, options);
+    args = buildGalleryDlArgs(item.url, effectiveOptions);
   } else {
     // BOTH: prefer gallery-dl (handles images + videos), fallback to yt-dlp
     if (tooling.galleryDl.available) {
       toolName = 'gallery-dl';
       bin = GALLERYDL_BIN;
-      args = buildGalleryDlArgs(item.url, options);
+      args = buildGalleryDlArgs(item.url, effectiveOptions);
     } else if (tooling.ytDlp.available) {
       toolName = 'yt-dlp';
       bin = YTDLP_BIN;
-      args = buildYtDlpArgs(item.url, options);
+      args = buildYtDlpArgs(item.url, effectiveOptions);
     } else {
+      if (tempCookieFile) await fs.unlink(tempCookieFile).catch(() => {});
       throw new Error(
         'Chưa cài đặt gallery-dl hoặc yt-dlp. Vui lòng cài đặt (hoặc chạy lại ./start.sh).'
       );
@@ -321,31 +363,37 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
   let downloadedCount = 0;
   let lastMessage = '';
 
-  await runProcess(
-    bin,
-    args,
-    (line, stream) => {
-      lastMessage = line;
-      if (toolName === 'gallery-dl') {
-        // gallery-dl prints each saved file path on stdout
-        if (stream === 'stdout' && !line.startsWith('[')) {
-          downloadedCount += 1;
+  try {
+    await runProcess(
+      bin,
+      args,
+      (line, stream) => {
+        lastMessage = line;
+        if (toolName === 'gallery-dl') {
+          // gallery-dl prints each saved file path on stdout
+          if (stream === 'stdout' && !line.startsWith('[')) {
+            downloadedCount += 1;
+          }
+        } else if (toolName === 'yt-dlp') {
+          if (line.includes('[download] Destination:') || line.includes('has already been downloaded')) {
+            downloadedCount += 1;
+          }
         }
-      } else if (toolName === 'yt-dlp') {
-        if (line.includes('[download] Destination:') || line.includes('has already been downloaded')) {
-          downloadedCount += 1;
+        if (onProgress) {
+          onProgress({
+            tool: toolName,
+            downloadedCount,
+            lastMessage: lastMessage.slice(0, 140)
+          });
         }
-      }
-      if (onProgress) {
-        onProgress({
-          tool: toolName,
-          downloadedCount,
-          lastMessage: lastMessage.slice(0, 140)
-        });
-      }
-    },
-    signal
-  );
+      },
+      signal
+    );
+  } finally {
+    if (tempCookieFile) {
+      await fs.unlink(tempCookieFile).catch(() => {});
+    }
+  }
 
   return {
     tool: toolName,

@@ -6,6 +6,7 @@ import {
   buildYtDlpArgs,
   detectArchivePlatform,
   detectSocialPlatform,
+  isNetscapeCookiesText,
   parseSocialUrls
 } from '../src/socialDownloader.js';
 
@@ -54,6 +55,29 @@ test('buildYtDlpArgs and buildGalleryDlArgs include limits and cookies safely', 
   assert.ok(gdlArgs.includes('1-50'));
   assert.ok(gdlArgs.includes('--filter'));
   assert.ok(gdlArgs.includes('--cookies'));
+
+  // Raw Cookie header paste
+  const ytPasteArgs = buildYtDlpArgs('https://x.com/user/status/1', {
+    outputDir: '/tmp/out',
+    cookieMode: 'paste',
+    cookieText: 'Cookie: auth_token=abc; ct0=xyz'
+  });
+  assert.ok(ytPasteArgs.includes('--add-header'));
+  assert.ok(ytPasteArgs.includes('Cookie:auth_token=abc; ct0=xyz'));
+
+  const gdlPasteArgs = buildGalleryDlArgs('https://www.instagram.com/user/', {
+    outputDir: '/tmp/out',
+    cookieMode: 'paste',
+    cookieText: 'sessionid=123; csrftoken=456'
+  });
+  assert.ok(gdlPasteArgs.includes('-o'));
+  assert.ok(gdlPasteArgs.includes('headers.Cookie=sessionid=123; csrftoken=456'));
+
+  assert.equal(
+    isNetscapeCookiesText('# Netscape HTTP Cookie File\n.x.com\tTRUE\t/\tTRUE\t1799999999\tct0\txyz'),
+    true
+  );
+  assert.equal(isNetscapeCookiesText('sessionid=123; csrftoken=456'), false);
 });
 
 test('HTTP /api/health reports socialTooling and /api/social/download validates inputs', async () => {

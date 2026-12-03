@@ -745,6 +745,7 @@
                   <option value="none" data-i18n="social.cookieNone">Không dùng cookie (trang công khai)</option>
                   <option value="browser" data-i18n="social.cookieBrowser">Lấy từ trình duyệt đang đăng nhập</option>
                   <option value="file" data-i18n="social.cookieFile">Dùng file cookies.txt</option>
+                  <option value="paste" data-i18n="social.cookiePaste">Dán cookies trực tiếp</option>
                 </select>
               </label>
 
@@ -772,6 +773,16 @@
                 Chọn thư mục...
               </button>
             </div>
+
+            <label id="socialCookiePasteWrap" class="field hidden">
+              <span class="field-label" data-i18n="social.cookiePasteLabel">Dán nội dung cookies (Netscape cookies.txt hoặc chuỗi Cookie header)</span>
+              <textarea
+                id="socialCookiePasteInput"
+                class="text-area-input"
+                data-i18n-placeholder="social.cookiePastePlaceholder"
+                placeholder="Dán nội dung file cookies.txt hoặc chuỗi dạng: sessionid=...; csrftoken=..."
+              ></textarea>
+            </label>
           </form>
         </section>
 
@@ -964,6 +975,7 @@
                   <option value="none" data-i18n="social.cookieNone">Không dùng cookie (trang công khai)</option>
                   <option value="browser" data-i18n="social.cookieBrowser">Lấy từ trình duyệt đang đăng nhập</option>
                   <option value="file" data-i18n="social.cookieFile">Dùng file cookies.txt</option>
+                  <option value="paste" data-i18n="social.cookiePaste">Dán cookies trực tiếp</option>
                 </select>
               </label>
 
@@ -991,6 +1003,16 @@
                 Chọn thư mục...
               </button>
             </div>
+
+            <label id="vaultCookiePasteWrap" class="field hidden">
+              <span class="field-label" data-i18n="social.cookiePasteLabel">Dán nội dung cookies (Netscape cookies.txt hoặc chuỗi Cookie header)</span>
+              <textarea
+                id="vaultCookiePasteInput"
+                class="text-area-input"
+                data-i18n-placeholder="social.cookiePastePlaceholder"
+                placeholder="Dán nội dung file cookies.txt hoặc chuỗi dạng: sessionid=...; csrftoken=..."
+              ></textarea>
+            </label>
           </form>
         </section>
 

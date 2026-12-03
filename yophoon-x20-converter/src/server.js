@@ -314,6 +314,7 @@ async function handleApi(req, res, urlObj) {
       cookieMode: body.cookieMode,
       cookieBrowser: body.cookieBrowser,
       cookieFile: body.cookieFile,
+      cookieText: body.cookieText,
       allowArchive: false
     });
     return sendJson(res, 202, job);
@@ -329,6 +330,7 @@ async function handleApi(req, res, urlObj) {
       cookieMode: body.cookieMode,
       cookieBrowser: body.cookieBrowser,
       cookieFile: body.cookieFile,
+      cookieText: body.cookieText,
       allowArchive: true
     });
     return sendJson(res, 202, job);

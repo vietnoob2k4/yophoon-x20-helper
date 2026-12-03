@@ -45,6 +45,7 @@ class SocialJobManager {
       cookieMode: params.cookieMode || 'none',
       cookieBrowser: params.cookieBrowser || 'chrome',
       cookieFile: params.cookieFile || '',
+      cookieText: params.cookieText || '',
       status: 'running',
       createdAt: Date.now(),
       finishedAt: null,
@@ -113,7 +114,8 @@ class SocialJobManager {
             maxItems: job.maxItems,
             cookieMode: job.cookieMode,
             cookieBrowser: job.cookieBrowser,
-            cookieFile: job.cookieFile
+            cookieFile: job.cookieFile,
+            cookieText: job.cookieText
           },
           (prog) => {
             item.tool = prog.tool;
