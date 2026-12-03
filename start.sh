@@ -230,6 +230,38 @@ install_social_tools() {
   esac
 }
 
+install_rclone() {
+  echo "[INFO] Dang tu dong cai dat rclone (cho chuc nang dong bo Google Drive)..."
+  case "$OS_TYPE" in
+    windows)
+      if command -v winget.exe >/dev/null 2>&1; then
+        winget.exe install -e --id Rclone.Rclone --accept-package-agreements --accept-source-agreements || true
+      elif command -v choco >/dev/null 2>&1; then
+        choco install rclone -y || true
+      elif command -v scoop >/dev/null 2>&1; then
+        scoop install rclone || true
+      fi
+      refresh_windows_paths
+      ;;
+    macos)
+      ensure_homebrew
+      brew install rclone || true
+      ;;
+    linux|wsl)
+      if command -v apt-get >/dev/null 2>&1; then
+        sudo apt-get update
+        sudo apt-get install -y rclone || true
+      elif command -v dnf >/dev/null 2>&1; then
+        sudo dnf install -y rclone || true
+      elif command -v pacman >/dev/null 2>&1; then
+        sudo pacman -Sy --noconfirm rclone || true
+      fi
+      ;;
+    *)
+      ;;
+  esac
+}
+
 if [ "$OS_TYPE" = "windows" ]; then
   refresh_windows_paths
 fi
@@ -285,6 +317,12 @@ if ! command -v yt-dlp >/dev/null 2>&1 || ! command -v gallery-dl >/dev/null 2>&
 fi
 command -v yt-dlp >/dev/null 2>&1 && echo "yt-dlp: $(yt-dlp --version 2>/dev/null | head -n 1)" || echo "[WARN] Chua co yt-dlp trong PATH."
 command -v gallery-dl >/dev/null 2>&1 && echo "gallery-dl: $(gallery-dl --version 2>/dev/null | head -n 1)" || echo "[WARN] Chua co gallery-dl trong PATH."
+
+# 2c. Check & auto-install rclone (for Google Drive sync)
+if ! command -v rclone >/dev/null 2>&1; then
+  install_rclone
+fi
+command -v rclone >/dev/null 2>&1 && echo "rclone: $(rclone version 2>/dev/null | head -n 1)" || echo "[WARN] Chua co rclone trong PATH."
 
 # 3. Check & auto-install npm dependencies
 cd "$APP_DIR"

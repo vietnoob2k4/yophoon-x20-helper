@@ -379,7 +379,29 @@
       'vault.downloadBtn': 'Tải toàn bộ trang',
       'vault.progressTitle': 'Tiến trình tải trang',
       'vault.enterUrlsWarn': 'Vui lòng nhập ít nhất 1 đường dẫn r34, pawchive hoặc imhentai.',
-      'vault.jobCompletedBanner': 'Đã tải xong toàn bộ từ {done} đường dẫn.'
+      'vault.jobCompletedBanner': 'Đã tải xong toàn bộ từ {done} đường dẫn.',
+
+      'gdrive.openBtn': '☁️ Đồng bộ Google Drive',
+      'gdrive.modalTitle': 'Đồng bộ thư mục lên Google Drive',
+      'gdrive.modalSubtitle': 'Dùng rclone (miễn phí, hỗ trợ copy/sync trực tiếp lên Drive cá nhân)',
+      'gdrive.localFolderLabel': 'Thư mục trên máy tính cần đồng bộ',
+      'gdrive.localFolderPlaceholder': 'Ví dụ: D:\\Yophoon_Backup hoặc /home/user/Videos',
+      'gdrive.remoteLabel': 'Tài khoản Google Drive (rclone remote)',
+      'gdrive.connectBtn': '+ Kết nối Google Drive mới',
+      'gdrive.connectingBtn': 'Đang mở trình duyệt đăng nhập...',
+      'gdrive.remoteFolderLabel': 'Thư mục đích trên Google Drive',
+      'gdrive.remoteFolderPlaceholder': 'Ví dụ: Yophoon_X20/Backup (để trống = thư mục gốc Drive)',
+      'gdrive.modeLabel': 'Chế độ đồng bộ',
+      'gdrive.modeCopy': 'Sao chép & cập nhật lên Drive (An toàn, không xóa file cũ trên Drive)',
+      'gdrive.modeSync': 'Đồng bộ giống hệt 1-1 (Xóa file thừa trên Drive không có ở máy)',
+      'gdrive.startBtn': 'Bắt đầu đồng bộ lên Drive',
+      'gdrive.cancelBtn': 'Hủy đồng bộ',
+      'gdrive.rcloneMissing': 'Chưa cài đặt rclone. Hãy chạy lại ./start.sh hoặc cài rclone (sudo apt install rclone / brew install rclone / winget install Rclone.Rclone).',
+      'gdrive.noRemotes': 'Chưa có tài khoản Drive nào. Bấm "+ Kết nối Google Drive mới" để đăng nhập.',
+      'gdrive.connectOk': 'Đã kết nối Google Drive ({remote}) thành công!',
+      'gdrive.syncRunning': 'Đang đồng bộ lên {target}...',
+      'gdrive.syncDone': 'Đã đồng bộ xong lên {target}!',
+      'gdrive.syncCancelled': 'Đã hủy đồng bộ Google Drive.'
     },
 
     en: {
@@ -758,7 +780,29 @@
       'vault.downloadBtn': 'Download entire page',
       'vault.progressTitle': 'Page download progress',
       'vault.enterUrlsWarn': 'Please enter at least 1 r34, pawchive, or imhentai URL.',
-      'vault.jobCompletedBanner': 'Completed downloading from {done} URL(s).'
+      'vault.jobCompletedBanner': 'Completed downloading from {done} URL(s).',
+
+      'gdrive.openBtn': '☁️ Sync Google Drive',
+      'gdrive.modalTitle': 'Sync folder to Google Drive',
+      'gdrive.modalSubtitle': 'Powered by rclone (free, direct copy/sync to your personal Google Drive)',
+      'gdrive.localFolderLabel': 'Local folder to sync',
+      'gdrive.localFolderPlaceholder': 'Example: D:\\Yophoon_Backup or /home/user/Videos',
+      'gdrive.remoteLabel': 'Google Drive account (rclone remote)',
+      'gdrive.connectBtn': '+ Connect new Google Drive',
+      'gdrive.connectingBtn': 'Opening browser to sign in...',
+      'gdrive.remoteFolderLabel': 'Destination folder on Google Drive',
+      'gdrive.remoteFolderPlaceholder': 'Example: Yophoon_X20/Backup (blank = Drive root)',
+      'gdrive.modeLabel': 'Sync mode',
+      'gdrive.modeCopy': 'Copy / update to Drive (Safe, keeps existing files on Drive)',
+      'gdrive.modeSync': 'Mirror 1-1 sync (Deletes extra files on Drive not on PC)',
+      'gdrive.startBtn': 'Start Google Drive sync',
+      'gdrive.cancelBtn': 'Cancel sync',
+      'gdrive.rcloneMissing': 'rclone is not installed. Re-run ./start.sh or install rclone.',
+      'gdrive.noRemotes': 'No Google Drive remote found. Click "+ Connect new Google Drive" to sign in.',
+      'gdrive.connectOk': 'Connected Google Drive ({remote}) successfully!',
+      'gdrive.syncRunning': 'Syncing to {target}...',
+      'gdrive.syncDone': 'Synced to {target} successfully!',
+      'gdrive.syncCancelled': 'Google Drive sync was cancelled.'
     },
 
     ru: {
@@ -1137,7 +1181,29 @@
       'vault.downloadBtn': 'Скачать всю страницу',
       'vault.progressTitle': 'Ход загрузки страницы',
       'vault.enterUrlsWarn': 'Введите хотя бы одну ссылку r34, pawchive или imhentai.',
-      'vault.jobCompletedBanner': 'Загрузка с {done} ссылок завершена.'
+      'vault.jobCompletedBanner': 'Загрузка с {done} ссылок завершена.',
+
+      'gdrive.openBtn': '☁️ Синхр. Google Drive',
+      'gdrive.modalTitle': 'Синхронизация папки с Google Drive',
+      'gdrive.modalSubtitle': 'Использует rclone (бесплатно, прямое копирование/синхронизация на ваш Google Drive)',
+      'gdrive.localFolderLabel': 'Локальная папка для отправки',
+      'gdrive.localFolderPlaceholder': 'Например: D:\\Yophoon_Backup или /home/user/Videos',
+      'gdrive.remoteLabel': 'Аккаунт Google Drive (rclone remote)',
+      'gdrive.connectBtn': '+ Подключить Google Drive',
+      'gdrive.connectingBtn': 'Открытие браузера для входа...',
+      'gdrive.remoteFolderLabel': 'Целевая папка на Google Drive',
+      'gdrive.remoteFolderPlaceholder': 'Например: Yophoon_X20/Backup (пусто = корень Drive)',
+      'gdrive.modeLabel': 'Режим синхронизации',
+      'gdrive.modeCopy': 'Копировать / обновить на Drive (безопасно, не удаляет файлы на Drive)',
+      'gdrive.modeSync': 'Зеркальная синхронизация 1-1 (удаляет лишние файлы на Drive)',
+      'gdrive.startBtn': 'Начать синхронизацию',
+      'gdrive.cancelBtn': 'Отменить',
+      'gdrive.rcloneMissing': 'rclone не установлен. Запустите ./start.sh или установите rclone.',
+      'gdrive.noRemotes': 'Нет подключённого Google Drive. Нажмите "+ Подключить Google Drive".',
+      'gdrive.connectOk': 'Google Drive ({remote}) успешно подключён!',
+      'gdrive.syncRunning': 'Синхронизация с {target}...',
+      'gdrive.syncDone': 'Синхронизация с {target} завершена!',
+      'gdrive.syncCancelled': 'Синхронизация с Google Drive отменена.'
     }
   };
 

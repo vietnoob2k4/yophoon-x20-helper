@@ -29,7 +29,9 @@
       </div>
       <div class="topbar-badges">
         <span id="toolingBadge" class="status-pill status-neutral" data-i18n="health.checking">Đang kiểm tra FFmpeg...</span>
-        <span class="status-pill status-info" data-i18n="app.badges.features">Video • Ảnh Manga • PDF → Ảnh</span>
+        <button type="button" id="openGdriveModalBtn" class="btn btn-secondary btn-sm" data-i18n="gdrive.openBtn">
+          ☁️ Đồng bộ Google Drive
+        </button>
         <div class="lang-switcher" role="group" data-i18n-aria-label="app.lang.label" aria-label="Ngôn ngữ">
           <button type="button" class="lang-btn active" data-lang="vi" aria-pressed="true">VI</button>
           <button type="button" class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
@@ -1196,6 +1198,93 @@
         </button>
         <button type="button" id="confirmConvertBtn" class="btn btn-primary" data-i18n="video.confirmBtnDefault">
           Xác nhận chuyển đổi
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Google Drive Sync -->
+  <div id="gdriveModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gdriveModalTitle">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="gdriveModalTitle" data-i18n="gdrive.modalTitle">Đồng bộ thư mục lên Google Drive</h3>
+          <p class="hint-text" data-i18n="gdrive.modalSubtitle">Dùng rclone (miễn phí, hỗ trợ copy/sync trực tiếp lên Drive cá nhân)</p>
+        </div>
+        <button type="button" id="closeGdriveModalX" class="icon-close" data-i18n-aria-label="common.close" aria-label="Đóng">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div id="gdriveAlertBanner" class="alert-banner hidden" role="status"></div>
+
+        <form id="gdriveSyncForm" class="scan-form">
+          <label class="field">
+            <span class="field-label" data-i18n="gdrive.localFolderLabel">Thư mục trên máy tính cần đồng bộ</span>
+            <div class="folder-input-row">
+              <input
+                id="gdriveLocalFolderInput"
+                type="text"
+                class="text-input"
+                data-i18n-placeholder="gdrive.localFolderPlaceholder"
+                placeholder="Ví dụ: D:\Yophoon_Backup hoặc /home/user/Videos"
+                autocomplete="off"
+                required
+              />
+              <button type="button" id="gdriveBrowseBtn" class="btn btn-secondary" data-i18n="common.browseFolder">
+                Chọn thư mục...
+              </button>
+            </div>
+          </label>
+
+          <div class="options-grid">
+            <label class="field">
+              <span class="field-label" data-i18n="gdrive.remoteLabel">Tài khoản Google Drive (rclone remote)</span>
+              <div class="folder-input-row">
+                <select id="gdriveRemoteSelect" class="select-input"></select>
+                <button type="button" id="gdriveConnectBtn" class="btn btn-secondary btn-sm" data-i18n="gdrive.connectBtn">
+                  + Kết nối Google Drive mới
+                </button>
+              </div>
+            </label>
+
+            <label class="field">
+              <span class="field-label" data-i18n="gdrive.remoteFolderLabel">Thư mục đích trên Google Drive</span>
+              <input
+                id="gdriveRemoteFolderInput"
+                type="text"
+                class="text-input"
+                data-i18n-placeholder="gdrive.remoteFolderPlaceholder"
+                placeholder="Ví dụ: Yophoon_X20/Backup (để trống = thư mục gốc Drive)"
+                autocomplete="off"
+              />
+            </label>
+
+            <label class="field">
+              <span class="field-label" data-i18n="gdrive.modeLabel">Chế độ đồng bộ</span>
+              <select id="gdriveModeSelect" class="select-input">
+                <option value="copy" data-i18n="gdrive.modeCopy">Sao chép & cập nhật lên Drive (An toàn, không xóa file cũ trên Drive)</option>
+                <option value="sync" data-i18n="gdrive.modeSync">Đồng bộ giống hệt 1-1 (Xóa file thừa trên Drive không có ở máy)</option>
+              </select>
+            </label>
+          </div>
+        </form>
+
+        <div id="gdriveProgressWrap" class="hidden" style="margin-top: 14px;">
+          <p id="gdriveStatusText" class="hint-text"></p>
+          <div class="overall-progress-wrap">
+            <div class="progress-bar-track large">
+              <div id="gdriveProgressBar" class="progress-bar-fill" style="width: 0%"></div>
+            </div>
+            <span id="gdriveProgressLabel" class="mono-text">0%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="cancelGdriveModalBtn" class="btn btn-secondary" data-i18n="common.close">Đóng</button>
+        <button type="button" id="gdriveCancelJobBtn" class="btn btn-danger hidden" data-i18n="gdrive.cancelBtn">Hủy đồng bộ</button>
+        <button type="submit" form="gdriveSyncForm" id="gdriveStartBtn" class="btn btn-primary" data-i18n="gdrive.startBtn">
+          Bắt đầu đồng bộ lên Drive
         </button>
       </div>
     </div>

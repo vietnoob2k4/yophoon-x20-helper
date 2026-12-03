@@ -12,6 +12,12 @@ import {
   scanDuplicates
 } from './duplicateFinder.js';
 import { checkTooling } from './ffmpeg.js';
+import { gdriveJobManager } from './gdriveJobs.js';
+import {
+  checkRcloneTooling,
+  connectGoogleDriveRemote,
+  listRcloneRemotes
+} from './gdriveSync.js';
 import { jobManager } from './jobs.js';
 import { executeMangaRename, scanMangaFolder } from './mangaRenamer.js';
 import { scanPdfTarget } from './pdfConverter.js';
@@ -155,11 +161,16 @@ async function handleApi(req, res, urlObj) {
   const pathname = urlObj.pathname;
 
   if (req.method === 'GET' && pathname === '/api/health') {
-    const [tooling, socialTooling] = await Promise.all([checkTooling(), checkSocialTooling()]);
+    const [tooling, socialTooling, gdriveTooling] = await Promise.all([
+      checkTooling(),
+      checkSocialTooling(),
+      checkRcloneTooling()
+    ]);
     return sendJson(res, 200, {
       ok: true,
       tooling,
       socialTooling,
+      gdriveTooling,
       profiles: Object.values(PROFILES)
     });
   }
@@ -431,6 +442,39 @@ async function handleApi(req, res, urlObj) {
       applyFolderRenames: body.applyFolderRenames !== false
     });
     return sendJson(res, 200, result);
+  }
+
+  if (req.method === 'GET' && pathname === '/api/gdrive/remotes') {
+    const result = await listRcloneRemotes();
+    return sendJson(res, 200, result);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/gdrive/connect') {
+    const body = await readJsonBody(req);
+    const result = await connectGoogleDriveRemote(body.remoteName);
+    return sendJson(res, 200, result);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/gdrive/sync') {
+    const body = await readJsonBody(req);
+    const job = await gdriveJobManager.startJob({
+      localFolder: body.localFolder,
+      remoteName: body.remoteName,
+      remoteFolder: body.remoteFolder,
+      mode: body.mode
+    });
+    return sendJson(res, 202, job);
+  }
+
+  const gdriveJobMatch = pathname.match(/^\/api\/gdrive\/jobs\/([^/]+?)(?:\/(events|cancel))?$/);
+  if (gdriveJobMatch) {
+    return handleJobLifecycle(
+      req,
+      res,
+      gdriveJobManager,
+      decodeURIComponent(gdriveJobMatch[1]),
+      gdriveJobMatch[2]
+    );
   }
 
   if (req.method === 'POST' && pathname === '/api/open-folder') {

@@ -54,7 +54,12 @@ const state = {
   activeVaultJobId: null,
   activeVaultOutputFolder: null,
   vaultEventSource: null,
-  vaultPollTimer: null
+  vaultPollTimer: null,
+
+  lastGdriveJob: null,
+  activeGdriveJobId: null,
+  gdriveEventSource: null,
+  gdrivePollTimer: null
 };
 
 const els = {
@@ -305,6 +310,25 @@ const els = {
   vaultOverallProgressBar: document.getElementById('vaultOverallProgressBar'),
   vaultOverallProgressLabel: document.getElementById('vaultOverallProgressLabel'),
   vaultJobItemsList: document.getElementById('vaultJobItemsList'),
+
+  openGdriveModalBtn: document.getElementById('openGdriveModalBtn'),
+  gdriveModal: document.getElementById('gdriveModal'),
+  closeGdriveModalX: document.getElementById('closeGdriveModalX'),
+  cancelGdriveModalBtn: document.getElementById('cancelGdriveModalBtn'),
+  gdriveAlertBanner: document.getElementById('gdriveAlertBanner'),
+  gdriveSyncForm: document.getElementById('gdriveSyncForm'),
+  gdriveLocalFolderInput: document.getElementById('gdriveLocalFolderInput'),
+  gdriveBrowseBtn: document.getElementById('gdriveBrowseBtn'),
+  gdriveRemoteSelect: document.getElementById('gdriveRemoteSelect'),
+  gdriveConnectBtn: document.getElementById('gdriveConnectBtn'),
+  gdriveRemoteFolderInput: document.getElementById('gdriveRemoteFolderInput'),
+  gdriveModeSelect: document.getElementById('gdriveModeSelect'),
+  gdriveProgressWrap: document.getElementById('gdriveProgressWrap'),
+  gdriveStatusText: document.getElementById('gdriveStatusText'),
+  gdriveProgressBar: document.getElementById('gdriveProgressBar'),
+  gdriveProgressLabel: document.getElementById('gdriveProgressLabel'),
+  gdriveCancelJobBtn: document.getElementById('gdriveCancelJobBtn'),
+  gdriveStartBtn: document.getElementById('gdriveStartBtn'),
 
   folderModal: document.getElementById('folderModal'),
   closeFolderModalX: document.getElementById('closeFolderModalX'),
@@ -2933,6 +2957,228 @@ async function startVaultDownload() {
   }
 }
 
+/* Google Drive Sync (rclone) */
+function showGdriveBanner(kind, message) {
+  els.gdriveAlertBanner.className = `alert-banner ${kind}`;
+  els.gdriveAlertBanner.innerHTML = `<div>${escapeHtml(message)}</div>`;
+  els.gdriveAlertBanner.classList.remove('hidden');
+}
+
+function hideGdriveBanner() {
+  els.gdriveAlertBanner.classList.add('hidden');
+  els.gdriveAlertBanner.innerHTML = '';
+}
+
+function getSuggestedFolderForGdrive() {
+  switch (state.activeAppTab) {
+    case 'video':
+      return state.activeJobOutputFolder || els.folderInput.value.trim();
+    case 'manga':
+      return state.mangaScanResult?.rootPath || els.mangaFolderInput.value.trim();
+    case 'pdf':
+      return state.activePdfOutputFolder || state.pdfScanResult?.outputRoot || els.pdfPathInput.value.trim();
+    case 'comic':
+      return state.activeComicOutputFolder || state.comicScanResult?.outputRoot || els.comicPathInput.value.trim();
+    case 'social':
+      return state.activeSocialOutputFolder || els.socialOutputInput.value.trim();
+    case 'duplicates':
+      return state.dupScanResult?.rootDir || els.dupFolderInput.value.trim();
+    case 'vault':
+      return state.activeVaultOutputFolder || els.vaultOutputInput.value.trim();
+    default:
+      return '';
+  }
+}
+
+async function refreshGdriveRemotes() {
+  try {
+    const data = await apiJson('/api/gdrive/remotes');
+    els.gdriveRemoteSelect.innerHTML = '';
+    if (!data.available) {
+      showGdriveBanner('warn', t('gdrive.rcloneMissing'));
+      els.gdriveStartBtn.disabled = true;
+      els.gdriveConnectBtn.disabled = true;
+      return;
+    }
+    els.gdriveConnectBtn.disabled = false;
+    if (!data.remotes || data.remotes.length === 0) {
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = '--';
+      els.gdriveRemoteSelect.appendChild(opt);
+      els.gdriveStartBtn.disabled = true;
+      showGdriveBanner('warn', t('gdrive.noRemotes'));
+      return;
+    }
+    for (const remote of data.remotes) {
+      const opt = document.createElement('option');
+      opt.value = remote;
+      opt.textContent = `${remote}:`;
+      els.gdriveRemoteSelect.appendChild(opt);
+    }
+    els.gdriveStartBtn.disabled = false;
+    hideGdriveBanner();
+  } catch (err) {
+    showGdriveBanner('err', err.message);
+  }
+}
+
+function openGdriveModal() {
+  if (!els.gdriveLocalFolderInput.value.trim()) {
+    const suggested = getSuggestedFolderForGdrive();
+    if (suggested) els.gdriveLocalFolderInput.value = suggested;
+  }
+  els.gdriveModal.classList.remove('hidden');
+  refreshGdriveRemotes();
+}
+
+function closeGdriveModal() {
+  els.gdriveModal.classList.add('hidden');
+}
+
+function renderGdriveJobState(job) {
+  if (!job) return;
+  state.lastGdriveJob = job;
+  els.gdriveProgressWrap.classList.remove('hidden');
+
+  const target = job.remoteFolder ? `${job.remoteName}:${job.remoteFolder}` : `${job.remoteName}:`;
+  const pct = job.status === 'completed' ? 100 : job.percent || 0;
+  els.gdriveProgressBar.style.width = `${pct}%`;
+  els.gdriveProgressLabel.textContent = `${pct}%`;
+
+  const isRunning = job.status === 'running' || job.status === 'cancelling';
+  els.gdriveStartBtn.classList.toggle('hidden', isRunning);
+  els.gdriveCancelJobBtn.classList.toggle('hidden', !isRunning);
+  els.gdriveCancelJobBtn.disabled = job.status === 'cancelling';
+
+  if (job.status === 'running') {
+    els.gdriveStatusText.textContent = job.summaryLine || t('gdrive.syncRunning', { target });
+  } else if (job.status === 'completed') {
+    els.gdriveStatusText.textContent = t('gdrive.syncDone', { target });
+    showGdriveBanner('ok', t('gdrive.syncDone', { target }));
+  } else if (job.status === 'cancelled') {
+    els.gdriveStatusText.textContent = t('gdrive.syncCancelled');
+    showGdriveBanner('warn', t('gdrive.syncCancelled'));
+  } else if (job.status === 'failed') {
+    els.gdriveStatusText.textContent = job.error || t('common.failed');
+    showGdriveBanner('err', job.error || t('common.failed'));
+  }
+}
+
+function stopGdriveJobListeners() {
+  if (state.gdriveEventSource) {
+    state.gdriveEventSource.close();
+    state.gdriveEventSource = null;
+  }
+  if (state.gdrivePollTimer) {
+    clearInterval(state.gdrivePollTimer);
+    state.gdrivePollTimer = null;
+  }
+}
+
+function subscribeToGdriveJob(jobId) {
+  stopGdriveJobListeners();
+  let currentJob = null;
+
+  const es = new EventSource(`/api/gdrive/jobs/${encodeURIComponent(jobId)}/events`);
+  state.gdriveEventSource = es;
+
+  es.addEventListener('job_update', (e) => {
+    currentJob = JSON.parse(e.data);
+    renderGdriveJobState(currentJob);
+  });
+
+  es.addEventListener('file_progress', (e) => {
+    const prog = JSON.parse(e.data);
+    if (!currentJob) return;
+    currentJob.percent = prog.percent;
+    currentJob.summaryLine = prog.summaryLine;
+    renderGdriveJobState(currentJob);
+  });
+
+  es.addEventListener('job_done', (e) => {
+    currentJob = JSON.parse(e.data);
+    renderGdriveJobState(currentJob);
+    stopGdriveJobListeners();
+  });
+
+  es.onerror = () => {
+    if (!state.gdrivePollTimer) {
+      state.gdrivePollTimer = setInterval(async () => {
+        try {
+          const latest = await apiJson(`/api/gdrive/jobs/${encodeURIComponent(jobId)}`);
+          currentJob = latest;
+          renderGdriveJobState(latest);
+          if (latest.status !== 'running' && latest.status !== 'cancelling') {
+            stopGdriveJobListeners();
+          }
+        } catch {
+          stopGdriveJobListeners();
+        }
+      }, 1500);
+    }
+  };
+}
+
+els.openGdriveModalBtn.addEventListener('click', openGdriveModal);
+els.closeGdriveModalX.addEventListener('click', closeGdriveModal);
+els.cancelGdriveModalBtn.addEventListener('click', closeGdriveModal);
+els.gdriveModal.addEventListener('click', (e) => {
+  if (e.target === els.gdriveModal) closeGdriveModal();
+});
+els.gdriveBrowseBtn.addEventListener('click', () => openFolderModal(els.gdriveLocalFolderInput));
+
+els.gdriveConnectBtn.addEventListener('click', async () => {
+  hideGdriveBanner();
+  els.gdriveConnectBtn.disabled = true;
+  els.gdriveConnectBtn.textContent = t('gdrive.connectingBtn');
+  try {
+    const res = await apiJson('/api/gdrive/connect', {
+      method: 'POST',
+      body: JSON.stringify({ remoteName: 'gdrive' })
+    });
+    await refreshGdriveRemotes();
+    showGdriveBanner('ok', t('gdrive.connectOk', { remote: res.remoteName }));
+  } catch (err) {
+    showGdriveBanner('err', err.message);
+  } finally {
+    els.gdriveConnectBtn.disabled = false;
+    els.gdriveConnectBtn.textContent = t('gdrive.connectBtn');
+  }
+});
+
+els.gdriveSyncForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  hideGdriveBanner();
+  try {
+    const job = await apiJson('/api/gdrive/sync', {
+      method: 'POST',
+      body: JSON.stringify({
+        localFolder: els.gdriveLocalFolderInput.value.trim(),
+        remoteName: els.gdriveRemoteSelect.value,
+        remoteFolder: els.gdriveRemoteFolderInput.value.trim(),
+        mode: els.gdriveModeSelect.value
+      })
+    });
+    state.activeGdriveJobId = job.id;
+    renderGdriveJobState(job);
+    subscribeToGdriveJob(job.id);
+  } catch (err) {
+    showGdriveBanner('err', err.message);
+  }
+});
+
+els.gdriveCancelJobBtn.addEventListener('click', async () => {
+  if (!state.activeGdriveJobId) return;
+  try {
+    await apiJson(`/api/gdrive/jobs/${encodeURIComponent(state.activeGdriveJobId)}/cancel`, {
+      method: 'POST'
+    });
+  } catch (err) {
+    showGdriveBanner('err', err.message);
+  }
+});
+
 function switchAppTab(tabName) {
   state.activeAppTab = tabName;
   els.appTabBtns.forEach((btn) => {
@@ -3318,6 +3564,7 @@ document.addEventListener('keydown', (e) => {
     if (!els.mangaConfirmModal.classList.contains('hidden')) closeMangaConfirmModal();
     if (!els.pdfConfirmModal.classList.contains('hidden')) closePdfConfirmModal();
     if (!els.comicConfirmModal.classList.contains('hidden')) closeComicConfirmModal();
+    if (!els.gdriveModal.classList.contains('hidden')) closeGdriveModal();
     if (!els.folderModal.classList.contains('hidden')) closeFolderModal();
   }
 });
@@ -3361,6 +3608,7 @@ window.addEventListener('x20-lang-changed', () => {
   if (state.lastSocialJob) renderSocialJobState(state.lastSocialJob);
   if (state.dupScanResult) renderDuplicateResults();
   if (state.lastVaultJob) renderVaultJobState(state.lastVaultJob);
+  if (state.lastGdriveJob) renderGdriveJobState(state.lastGdriveJob);
   if (!els.confirmModal.classList.contains('hidden')) updateConfirmSelectionUI();
   if (!els.mangaConfirmModal.classList.contains('hidden')) updateMangaModalSelectionUI();
   if (!els.pdfConfirmModal.classList.contains('hidden')) updatePdfModalSelectionUI();
