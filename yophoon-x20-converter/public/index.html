@@ -37,6 +37,9 @@
       <button type="button" class="app-tab-btn" data-app-tab="pdf" role="tab" aria-selected="false" data-i18n="tabs.pdf">
         Chuyển PDF → Ảnh (01, 02...)
       </button>
+      <button type="button" class="app-tab-btn" data-app-tab="comic" role="tab" aria-selected="false" data-i18n="tabs.comic">
+        CBZ / CBR → Ảnh (X20)
+      </button>
     </nav>
 
     <main class="main-content">
@@ -471,7 +474,221 @@
           </div>
         </section>
       </div>
+
+      <!-- Tab 4: CBZ / CBR Extractor & X20 Image Optimizer -->
+      <div id="comicTabPanel" class="tab-panel hidden">
+        <section class="card control-card">
+          <div class="card-header">
+            <div>
+              <h2 data-i18n="comic.step1Title">1. Chọn file .cbz / .cbr hoặc thư mục chứa truyện nén</h2>
+              <p class="hint-text" data-i18n-html="comic.step1Hint">Giải nén thẳng ra ảnh đánh số thứ tự <code>01, 02...</code> kèm tối ưu kích thước & cắt đôi trang ngang cho Yophoon X20</p>
+            </div>
+            <span class="status-pill status-info" data-i18n="comic.badge">CBZ / CBR tối ưu màn hình X20</span>
+          </div>
+
+          <form id="comicScanForm" class="scan-form">
+            <div class="folder-input-row">
+              <input
+                id="comicPathInput"
+                type="text"
+                class="text-input"
+                data-i18n-placeholder="comic.pathPlaceholder"
+                placeholder="Ví dụ: I:\Comics\manga hoặc I:\Comics\Chap_1.cbz"
+                autocomplete="off"
+                required
+              />
+              <button type="button" id="comicBrowseBtn" class="btn btn-secondary" data-i18n="comic.browseBtn">
+                Chọn thư mục / CBZ / CBR...
+              </button>
+              <button type="submit" id="comicScanBtn" class="btn btn-primary" data-i18n="comic.scanBtn">
+                Quét file CBZ / CBR
+              </button>
+            </div>
+
+            <div class="options-grid">
+              <label class="field">
+                <span class="field-label" data-i18n="comic.optimizeLabel">Tối ưu kích thước & nén ảnh</span>
+                <select id="comicOptimizeMode" class="select-input">
+                  <option value="x20_800" data-i18n="comic.optimize800">Tối ưu X20 (Tối đa 800×1200, JPEG 80% — Giảm 60-80% dung lượng)</option>
+                  <option value="x20_480" data-i18n="comic.optimize480">Khớp 1:1 màn hình X20 (Tối đa 480×800, JPEG 80% — Siêu nhẹ)</option>
+                  <option value="none" data-i18n="comic.optimizeNone">Giữ nguyên kích thước & định dạng ảnh gốc</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span class="field-label" data-i18n="comic.formatLabel">Định dạng ảnh đầu ra</span>
+                <select id="comicImageFormat" class="select-input">
+                  <option value="jpg" data-i18n="comic.formatJpg">JPG 80% (Nhẹ, load nhanh trên X20 - Khuyên dùng)</option>
+                  <option value="png" data-i18n="comic.formatPng">PNG (Giữ nét chữ tối đa)</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span class="field-label" data-i18n="comic.padModeLabel">Kiểu đánh số thứ tự ảnh</span>
+                <select id="comicPadMode" class="select-input">
+                  <option value="auto" data-i18n="pdf.padAuto">Tự động theo số trang của từng PDF (01..99, 001..999, đến 00001..10000+)</option>
+                  <option value="fixed_2" data-i18n="pdf.pad2">Cố định tối thiểu 2 chữ số (01, 02...)</option>
+                  <option value="fixed_3" data-i18n="pdf.pad3">Cố định tối thiểu 3 chữ số (001, 002...)</option>
+                  <option value="fixed_4" data-i18n="pdf.pad4">Cố định tối thiểu 4 chữ số (0001, 0002...)</option>
+                  <option value="fixed_5" data-i18n="pdf.pad5">Cố định tối thiểu 5 chữ số — tới 10000 (00001, 00002...)</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span class="field-label" data-i18n="comic.outputModeLabel">Vị trí lưu thư mục ảnh</span>
+                <select id="comicOutputMode" class="select-input">
+                  <option value="alongside" data-i18n="comic.outputAlongside">Tạo thư mục tên truyện ngay cạnh file nén (Khuyên dùng)</option>
+                  <option value="subfolder" data-i18n="comic.outputSubfolder">Gom vào thư mục con "comic_images"</option>
+                  <option value="custom" data-i18n="comic.outputCustom">Lưu vào thư mục tùy chọn bên dưới</option>
+                </select>
+              </label>
+
+              <label id="comicSplitDirectionWrap" class="field hidden">
+                <span class="field-label" data-i18n="comic.splitDirectionLabel">Thứ tự cắt trang đôi</span>
+                <select id="comicSplitDirection" class="select-input">
+                  <option value="rtl" data-i18n="comic.splitRtl">Manga Nhật: Phải → Trái (RTL - Khuyên dùng)</option>
+                  <option value="ltr" data-i18n="comic.splitLtr">Comic / Manhwa: Trái → Phải (LTR)</option>
+                </select>
+              </label>
+            </div>
+
+            <div id="comicCustomOutputWrap" class="folder-input-row hidden">
+              <input
+                id="comicCustomOutputInput"
+                type="text"
+                class="text-input"
+                data-i18n-placeholder="comic.customOutputPlaceholder"
+                placeholder="Chọn thư mục đích để chứa ảnh xuất ra (vd: I:\IMG\manga)"
+                autocomplete="off"
+              />
+              <button type="button" id="comicCustomBrowseBtn" class="btn btn-secondary" data-i18n="pdf.customBrowseBtn">
+                Chọn thư mục đích...
+              </button>
+            </div>
+
+            <div class="checkbox-row">
+              <label class="checkbox-item">
+                <input id="comicSplitDoublePages" type="checkbox" />
+                <span data-i18n="comic.splitDoublePages">Cắt đôi trang đôi (Double-page split) cho trang ngang</span>
+              </label>
+              <label class="checkbox-item">
+                <input id="comicIncludeSubfolders" type="checkbox" checked />
+                <span data-i18n="comic.includeSubfolders">Quét cả thư mục con</span>
+              </label>
+              <label class="checkbox-item">
+                <input id="comicNormalizeNames" type="checkbox" checked />
+                <span data-i18n="comic.normalizeNames">Chuẩn hóa tên thư mục truyện không dấu & đệm số (Tap 1 → Tap_01)</span>
+              </label>
+            </div>
+          </form>
+        </section>
+
+        <section id="comicAlertBanner" class="alert-banner hidden" role="status"></section>
+
+        <!-- Comic Live Progress Card -->
+        <section id="comicProgressCard" class="card progress-card hidden">
+          <div class="card-header">
+            <div>
+              <h2 data-i18n="comic.progressTitle">Tiến trình giải nén & tối ưu ảnh</h2>
+              <p id="comicJobSummaryText" class="hint-text" data-i18n="common.preparing">Đang chuẩn bị...</p>
+            </div>
+            <div class="header-actions">
+              <button type="button" id="comicOpenOutputFolderBtn" class="btn btn-secondary hidden" data-i18n="common.openResultFolder">
+                Mở thư mục kết quả
+              </button>
+              <button type="button" id="comicCancelJobBtn" class="btn btn-danger" data-i18n="comic.cancelJobBtn">
+                Hủy tiến trình
+              </button>
+            </div>
+          </div>
+
+          <div class="overall-progress-wrap">
+            <div class="progress-bar-track large">
+              <div id="comicOverallProgressBar" class="progress-bar-fill" style="width: 0%"></div>
+            </div>
+            <span id="comicOverallProgressLabel" class="mono-text">0%</span>
+          </div>
+
+          <div id="comicJobItemsList" class="job-items-list"></div>
+        </section>
+
+        <section id="comicResultsSection" class="results-section hidden">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span class="kpi-label" data-i18n="comic.kpiTotal">Tổng số file nén</span>
+              <strong id="comicKpiTotal" class="kpi-value">0</strong>
+            </div>
+            <div class="kpi-card kpi-ok">
+              <span class="kpi-label" data-i18n="comic.kpiReady">Sẵn sàng xử lý</span>
+              <strong id="comicKpiReady" class="kpi-value">0</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label" data-i18n="comic.kpiImages">Tổng số ảnh gốc</span>
+              <strong id="comicKpiImages" class="kpi-value">0</strong>
+            </div>
+            <div class="kpi-card kpi-err">
+              <span class="kpi-label" data-i18n="comic.kpiErrors">File lỗi / hỏng</span>
+              <strong id="comicKpiErrors" class="kpi-value">0</strong>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header results-header">
+              <h3 data-i18n="comic.listTitle">Danh sách file CBZ / CBR đã quét</h3>
+              <button type="button" id="reopenComicModalBtn" class="btn btn-warning hidden">
+                <span data-i18n="comic.reopenModalPrefix">Mở hộp thoại xử lý</span> (<span id="reopenComicCount">0</span>)
+              </button>
+            </div>
+
+            <div class="table-wrap">
+              <table class="files-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="comic.colArchive">File nén</th>
+                    <th data-i18n="comic.colCountSize">Số ảnh & Dung lượng</th>
+                    <th data-i18n="comic.colOutput">Thư mục đích & Tên file</th>
+                    <th data-i18n="comic.colStatus">Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody id="comicTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
     </main>
+  </div>
+
+  <!-- Modal: Comic CBZ/CBR Confirmation -->
+  <div id="comicConfirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="comicConfirmModalTitle">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="comicConfirmModalTitle" data-i18n="comic.modalTitleDefault">Xác nhận giải nén & tối ưu truyện CBZ / CBR</h3>
+          <p id="comicConfirmModalSubtitle" class="hint-text"></p>
+        </div>
+        <button type="button" id="closeComicModalX" class="icon-close" data-i18n-aria-label="common.close" aria-label="Đóng">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="modal-toolbar">
+          <label class="checkbox-item">
+            <input id="selectAllComicTargets" type="checkbox" checked />
+            <span><span data-i18n="common.selectAll">Chọn tất cả</span> (<span id="comicSelectedCountLabel">0</span>/<span id="comicTotalTargetLabel">0</span> <span data-i18n="comic.filesUnit">file</span>)</span>
+          </label>
+          <span id="comicModalSummaryPill" class="mono-pill"></span>
+        </div>
+
+        <div id="comicConfirmList" class="incompatible-list"></div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="cancelComicModalBtn" class="btn btn-secondary" data-i18n="common.close">Đóng</button>
+        <button type="button" id="confirmComicConvertBtn" class="btn btn-primary" data-i18n="comic.confirmBtnDefault">
+          Xác nhận giải nén & tối ưu
+        </button>
+      </div>
+    </div>
   </div>
 
   <!-- Modal: PDF Export Confirmation -->

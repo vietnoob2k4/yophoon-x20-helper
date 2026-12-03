@@ -3,6 +3,8 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { comicJobManager } from './comicJobs.js';
+import { scanComicTarget } from './comicConverter.js';
 import { DEFAULT_PORT, PROFILES, cleanPathInput } from './config.js';
 import { checkTooling } from './ffmpeg.js';
 import { jobManager } from './jobs.js';
@@ -244,6 +246,53 @@ async function handleApi(req, res, urlObj) {
       pdfJobManager,
       decodeURIComponent(pdfJobMatch[1]),
       pdfJobMatch[2]
+    );
+  }
+
+  if (req.method === 'POST' && pathname === '/api/comic/scan') {
+    const body = await readJsonBody(req);
+    const result = await scanComicTarget(body.targetPath, {
+      includeSubfolders: body.includeSubfolders !== false,
+      padMode: body.padMode,
+      imageFormat: body.imageFormat,
+      optimizeMode: body.optimizeMode,
+      splitDoublePages: Boolean(body.splitDoublePages),
+      splitDirection: body.splitDirection,
+      jpegQuality: body.jpegQuality,
+      normalizeNames: body.normalizeNames !== false,
+      outputMode: body.outputMode,
+      customOutputDir: body.customOutputDir
+    });
+    return sendJson(res, 200, result);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/comic/convert') {
+    const body = await readJsonBody(req);
+    const job = await comicJobManager.startJob({
+      targetPath: body.targetPath,
+      filePaths: body.filePaths,
+      includeSubfolders: body.includeSubfolders !== false,
+      padMode: body.padMode,
+      imageFormat: body.imageFormat,
+      optimizeMode: body.optimizeMode,
+      splitDoublePages: Boolean(body.splitDoublePages),
+      splitDirection: body.splitDirection,
+      jpegQuality: body.jpegQuality,
+      normalizeNames: body.normalizeNames !== false,
+      outputMode: body.outputMode,
+      customOutputDir: body.customOutputDir
+    });
+    return sendJson(res, 202, job);
+  }
+
+  const comicJobMatch = pathname.match(/^\/api\/comic\/jobs\/([^/]+?)(?:\/(events|cancel))?$/);
+  if (comicJobMatch) {
+    return handleJobLifecycle(
+      req,
+      res,
+      comicJobManager,
+      decodeURIComponent(comicJobMatch[1]),
+      comicJobMatch[2]
     );
   }
 

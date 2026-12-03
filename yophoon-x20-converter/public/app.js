@@ -5,6 +5,7 @@ const state = {
   healthData: null,
   lastJob: null,
   lastPdfJob: null,
+  lastComicJob: null,
   activeAppTab: 'video',
   scanResult: null,
   activeFilter: 'all',
@@ -29,7 +30,14 @@ const state = {
   activePdfJobId: null,
   activePdfOutputFolder: null,
   pdfEventSource: null,
-  pdfPollTimer: null
+  pdfPollTimer: null,
+
+  comicScanResult: null,
+  selectedComicPaths: new Set(),
+  activeComicJobId: null,
+  activeComicOutputFolder: null,
+  comicEventSource: null,
+  comicPollTimer: null
 };
 
 const els = {
@@ -157,6 +165,51 @@ const els = {
   pdfTotalTargetLabel: document.getElementById('pdfTotalTargetLabel'),
   pdfModalSummaryPill: document.getElementById('pdfModalSummaryPill'),
   pdfConfirmList: document.getElementById('pdfConfirmList'),
+
+  comicTabPanel: document.getElementById('comicTabPanel'),
+  comicScanForm: document.getElementById('comicScanForm'),
+  comicPathInput: document.getElementById('comicPathInput'),
+  comicBrowseBtn: document.getElementById('comicBrowseBtn'),
+  comicScanBtn: document.getElementById('comicScanBtn'),
+  comicOptimizeMode: document.getElementById('comicOptimizeMode'),
+  comicImageFormat: document.getElementById('comicImageFormat'),
+  comicPadMode: document.getElementById('comicPadMode'),
+  comicOutputMode: document.getElementById('comicOutputMode'),
+  comicSplitDirectionWrap: document.getElementById('comicSplitDirectionWrap'),
+  comicSplitDirection: document.getElementById('comicSplitDirection'),
+  comicCustomOutputWrap: document.getElementById('comicCustomOutputWrap'),
+  comicCustomOutputInput: document.getElementById('comicCustomOutputInput'),
+  comicCustomBrowseBtn: document.getElementById('comicCustomBrowseBtn'),
+  comicSplitDoublePages: document.getElementById('comicSplitDoublePages'),
+  comicIncludeSubfolders: document.getElementById('comicIncludeSubfolders'),
+  comicNormalizeNames: document.getElementById('comicNormalizeNames'),
+  comicAlertBanner: document.getElementById('comicAlertBanner'),
+  comicProgressCard: document.getElementById('comicProgressCard'),
+  comicJobSummaryText: document.getElementById('comicJobSummaryText'),
+  comicOpenOutputFolderBtn: document.getElementById('comicOpenOutputFolderBtn'),
+  comicCancelJobBtn: document.getElementById('comicCancelJobBtn'),
+  comicOverallProgressBar: document.getElementById('comicOverallProgressBar'),
+  comicOverallProgressLabel: document.getElementById('comicOverallProgressLabel'),
+  comicJobItemsList: document.getElementById('comicJobItemsList'),
+  comicResultsSection: document.getElementById('comicResultsSection'),
+  comicKpiTotal: document.getElementById('comicKpiTotal'),
+  comicKpiReady: document.getElementById('comicKpiReady'),
+  comicKpiImages: document.getElementById('comicKpiImages'),
+  comicKpiErrors: document.getElementById('comicKpiErrors'),
+  comicTableBody: document.getElementById('comicTableBody'),
+  reopenComicModalBtn: document.getElementById('reopenComicModalBtn'),
+  reopenComicCount: document.getElementById('reopenComicCount'),
+  comicConfirmModal: document.getElementById('comicConfirmModal'),
+  comicConfirmModalTitle: document.getElementById('comicConfirmModalTitle'),
+  comicConfirmModalSubtitle: document.getElementById('comicConfirmModalSubtitle'),
+  closeComicModalX: document.getElementById('closeComicModalX'),
+  cancelComicModalBtn: document.getElementById('cancelComicModalBtn'),
+  confirmComicConvertBtn: document.getElementById('confirmComicConvertBtn'),
+  selectAllComicTargets: document.getElementById('selectAllComicTargets'),
+  comicSelectedCountLabel: document.getElementById('comicSelectedCountLabel'),
+  comicTotalTargetLabel: document.getElementById('comicTotalTargetLabel'),
+  comicModalSummaryPill: document.getElementById('comicModalSummaryPill'),
+  comicConfirmList: document.getElementById('comicConfirmList'),
 
   folderModal: document.getElementById('folderModal'),
   closeFolderModalX: document.getElementById('closeFolderModalX'),
@@ -1579,6 +1632,429 @@ async function startPdfConversion() {
   }
 }
 
+/* CBZ / CBR Extractor & X20 Optimizer Logic */
+function showComicBanner(kind, message) {
+  els.comicAlertBanner.className = `alert-banner ${kind}`;
+  els.comicAlertBanner.innerHTML = `<div>${escapeHtml(message)}</div>`;
+  els.comicAlertBanner.classList.remove('hidden');
+}
+
+function hideComicBanner() {
+  els.comicAlertBanner.classList.add('hidden');
+  els.comicAlertBanner.innerHTML = '';
+}
+
+function getReadyComicItems() {
+  if (!state.comicScanResult) return [];
+  return state.comicScanResult.items.filter((i) => i.status === 'ready');
+}
+
+function renderComicResults() {
+  const scan = state.comicScanResult;
+  if (!scan) return;
+
+  els.comicResultsSection.classList.remove('hidden');
+  els.comicKpiTotal.textContent = scan.summary.totalArchives;
+  els.comicKpiReady.textContent = scan.summary.readyArchives;
+  els.comicKpiImages.textContent = scan.summary.totalImages;
+  els.comicKpiErrors.textContent = scan.summary.errorArchives;
+
+  const readyItems = getReadyComicItems();
+  if (readyItems.length > 0) {
+    els.reopenComicModalBtn.classList.remove('hidden');
+    els.reopenComicCount.textContent = readyItems.length;
+  } else {
+    els.reopenComicModalBtn.classList.add('hidden');
+  }
+
+  if (scan.items.length === 0) {
+    els.comicTableBody.innerHTML = `<tr><td colspan="4" class="hint-text">${escapeHtml(t('comic.emptyList'))}</td></tr>`;
+    return;
+  }
+
+  els.comicTableBody.innerHTML = scan.items
+    .map((item) => {
+      const badge =
+        item.status === 'ready'
+          ? `<span class="status-pill status-ok">${escapeHtml(t('comic.statusReady'))}</span>`
+          : `<span class="status-pill status-err">${escapeHtml(item.error || t('common.error'))}</span>`;
+
+      const outputHtml =
+        item.status === 'ready'
+          ? `<div class="mono-text">${escapeHtml(item.outputRelativeFolder)}</div>
+             <div class="file-sub mono-text">${escapeHtml(item.sampleRange || '')} ${escapeHtml(
+               t('pdf.padInfo', { pad: item.pagePadWidth })
+             )}</div>`
+          : '<span class="hint-text">--</span>';
+
+      return `
+        <tr>
+          <td>
+            <div class="file-name">${escapeHtml(item.fileName)}</div>
+            <div class="file-sub mono-text">${escapeHtml(item.relativePath)}</div>
+          </td>
+          <td class="mono-text">${escapeHtml(
+            t('comic.countSize', { images: item.imageCount, size: formatBytes(item.sizeBytes) })
+          )}</td>
+          <td>${outputHtml}</td>
+          <td>${badge}</td>
+        </tr>
+      `;
+    })
+    .join('');
+}
+
+function updateComicModalSelectionUI() {
+  const ready = getReadyComicItems();
+  const total = ready.length;
+  const selected = state.selectedComicPaths.size;
+
+  els.comicSelectedCountLabel.textContent = selected;
+  els.comicTotalTargetLabel.textContent = total;
+  els.selectAllComicTargets.checked = total > 0 && selected === total;
+  els.selectAllComicTargets.indeterminate = selected > 0 && selected < total;
+
+  let selectedImages = 0;
+  for (const item of ready) {
+    if (state.selectedComicPaths.has(item.filePath)) selectedImages += item.imageCount;
+  }
+
+  els.confirmComicConvertBtn.disabled = selected === 0;
+  els.confirmComicConvertBtn.textContent = t('comic.confirmBtnCount', {
+    count: selected,
+    images: selectedImages
+  });
+}
+
+function openComicConfirmModal() {
+  const scan = state.comicScanResult;
+  const ready = getReadyComicItems();
+  if (!scan || ready.length === 0) return;
+
+  state.selectedComicPaths = new Set(ready.map((i) => i.filePath));
+  els.comicConfirmModalTitle.textContent = t('comic.modalTitleCount', {
+    count: ready.length,
+    images: scan.summary.totalImages
+  });
+  els.comicConfirmModalSubtitle.textContent = t('comic.modalSubtitle', { path: scan.targetPath });
+  const optLabel =
+    scan.optimizeMode === 'none'
+      ? 'RAW'
+      : `${scan.optimizeMode.toUpperCase()} • ${scan.imageFormat.toUpperCase()} ${scan.jpegQuality}%`;
+  const splitLabel = scan.splitDoublePages ? ` • SPLIT ${scan.splitDirection.toUpperCase()}` : '';
+  els.comicModalSummaryPill.textContent = `${optLabel}${splitLabel}`;
+
+  els.comicConfirmList.innerHTML = ready
+    .map((item, idx) => {
+      const id = `comic_chk_${idx}`;
+      return `
+        <label class="incompatible-item" for="${id}">
+          <input
+            id="${id}"
+            type="checkbox"
+            class="comic-item-chk"
+            data-filepath="${escapeHtml(item.filePath)}"
+            checked
+          />
+          <div class="incompatible-content">
+            <div class="incompatible-title-row">
+              <span class="file-name">${escapeHtml(item.fileName)}</span>
+              <span class="mono-text">${escapeHtml(
+                t('comic.countSize', { images: item.imageCount, size: formatBytes(item.sizeBytes) })
+              )}</span>
+            </div>
+            <div class="output-preview">→ ${escapeHtml(item.outputRelativeFolder)} / ${escapeHtml(
+              item.sampleRange || ''
+            )}</div>
+          </div>
+        </label>
+      `;
+    })
+    .join('');
+
+  els.comicConfirmList.querySelectorAll('.comic-item-chk').forEach((chk) => {
+    chk.addEventListener('change', (e) => {
+      const fp = e.target.dataset.filepath;
+      if (e.target.checked) state.selectedComicPaths.add(fp);
+      else state.selectedComicPaths.delete(fp);
+      updateComicModalSelectionUI();
+    });
+  });
+
+  updateComicModalSelectionUI();
+  els.comicConfirmModal.classList.remove('hidden');
+}
+
+function closeComicConfirmModal() {
+  els.comicConfirmModal.classList.add('hidden');
+}
+
+async function runComicScan() {
+  const targetPath = els.comicPathInput.value.trim();
+  if (!targetPath) {
+    showComicBanner('warn', t('comic.enterPathWarn'));
+    return;
+  }
+
+  hideComicBanner();
+  els.comicScanBtn.disabled = true;
+  els.comicScanBtn.textContent = t('comic.scanningBtn');
+
+  try {
+    const result = await apiJson('/api/comic/scan', {
+      method: 'POST',
+      body: JSON.stringify({
+        targetPath,
+        includeSubfolders: els.comicIncludeSubfolders.checked,
+        padMode: els.comicPadMode.value,
+        imageFormat: els.comicImageFormat.value,
+        optimizeMode: els.comicOptimizeMode.value,
+        splitDoublePages: els.comicSplitDoublePages.checked,
+        splitDirection: els.comicSplitDirection.value,
+        jpegQuality: 80,
+        normalizeNames: els.comicNormalizeNames.checked,
+        outputMode: els.comicOutputMode.value,
+        customOutputDir: els.comicCustomOutputInput.value.trim()
+      })
+    });
+
+    state.comicScanResult = result;
+    els.comicPathInput.value = result.targetPath;
+    renderComicResults();
+
+    if (result.summary.totalArchives === 0) {
+      showComicBanner('warn', t('comic.noArchivesWarn'));
+    } else if (result.summary.readyArchives > 0) {
+      openComicConfirmModal();
+    } else {
+      showComicBanner('err', t('comic.allError'));
+    }
+  } catch (err) {
+    showComicBanner('err', err.message);
+  } finally {
+    els.comicScanBtn.disabled = false;
+    els.comicScanBtn.textContent = t('comic.scanBtn');
+  }
+}
+
+function renderComicJobState(job) {
+  if (!job) return;
+  state.lastComicJob = job;
+  if (job.outputFolder) state.activeComicOutputFolder = job.outputFolder;
+  els.comicProgressCard.classList.remove('hidden');
+
+  const total = job.total || 1;
+  const sumPercent = job.items.reduce((acc, item) => {
+    if (item.status === 'done') return acc + 100;
+    if (item.status === 'converting') return acc + (item.percent || 0);
+    return acc;
+  }, 0);
+  const overall = Math.min(100, Math.round(sumPercent / total));
+
+  els.comicOverallProgressBar.style.width = `${overall}%`;
+  els.comicOverallProgressLabel.textContent = `${overall}%`;
+
+  const isRunning = job.status === 'running' || job.status === 'cancelling';
+  els.comicCancelJobBtn.classList.toggle('hidden', !isRunning);
+  els.comicCancelJobBtn.disabled = job.status === 'cancelling';
+  els.comicOpenOutputFolderBtn.classList.toggle('hidden', isRunning);
+
+  if (job.status === 'running') {
+    const activeIdx = job.items.findIndex((i) => i.status === 'converting');
+    const stepNum = activeIdx >= 0 ? activeIdx + 1 : job.completedCount + 1;
+    els.comicJobSummaryText.textContent = t('comic.jobRunning', {
+      step: stepNum,
+      total,
+      done: job.completedCount
+    });
+  } else if (job.status === 'cancelling') {
+    els.comicJobSummaryText.textContent = t('comic.jobCancelling');
+  } else if (job.status === 'completed') {
+    els.comicJobSummaryText.textContent = t('comic.jobCompleted', { done: job.completedCount, total });
+    showComicBanner('ok', t('comic.jobCompletedBanner', { done: job.completedCount }));
+  } else if (job.status === 'cancelled') {
+    els.comicJobSummaryText.textContent = t('comic.jobCancelled', { done: job.completedCount, total });
+    showComicBanner('warn', t('comic.jobCancelledBanner'));
+  } else {
+    els.comicJobSummaryText.textContent = t('comic.jobEnded', {
+      done: job.completedCount,
+      failed: job.failedCount
+    });
+    showComicBanner('warn', t('comic.jobFailedBanner', { failed: job.failedCount }));
+  }
+
+  els.comicJobItemsList.innerHTML = job.items
+    .map((item) => {
+      let pillClass = 'status-neutral';
+      let statusText = t('common.pending');
+      if (item.status === 'converting') {
+        pillClass = 'status-info';
+        statusText = t('comic.itemProgress', {
+          current: item.currentImage,
+          total: item.imageCount,
+          out: item.outputPages || 0
+        });
+      } else if (item.status === 'done') {
+        pillClass = 'status-ok';
+        statusText = t('comic.itemDone', {
+          pages: item.outputPages || item.imageCount,
+          size: formatBytes(item.totalBytesWritten || 0)
+        });
+      } else if (item.status === 'failed') {
+        pillClass = 'status-err';
+        statusText = t('common.failed');
+      } else if (item.status === 'cancelled') {
+        pillClass = 'status-warn';
+        statusText = t('common.cancelled');
+      }
+
+      const pct = item.status === 'done' ? 100 : item.percent || 0;
+      return `
+        <div class="job-item" data-filepath="${escapeHtml(item.filePath)}">
+          <div class="job-item-top">
+            <div>
+              <div class="file-name">${escapeHtml(item.fileName)}</div>
+              <div class="file-sub mono-text">→ ${escapeHtml(item.outputRelativeFolder)}</div>
+            </div>
+            <span class="status-pill ${pillClass}" data-role="status">${escapeHtml(statusText)}</span>
+          </div>
+          <div class="job-item-progress-row">
+            <div class="progress-bar-track">
+              <div class="progress-bar-fill" data-role="bar" style="width: ${pct}%"></div>
+            </div>
+            <span class="mono-text" data-role="pct">${pct}%</span>
+          </div>
+          ${item.error ? `<div class="file-sub" style="color:#fca5a5;">${escapeHtml(item.error)}</div>` : ''}
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function updateComicItemProgressInPlace(job, prog) {
+  const total = job.total || 1;
+  const sumPercent = job.items.reduce((acc, item) => {
+    if (item.status === 'done') return acc + 100;
+    if (item.status === 'converting') return acc + (item.percent || 0);
+    return acc;
+  }, 0);
+  const overall = Math.min(100, Math.round(sumPercent / total));
+  els.comicOverallProgressBar.style.width = `${overall}%`;
+  els.comicOverallProgressLabel.textContent = `${overall}%`;
+
+  const row = Array.from(els.comicJobItemsList.querySelectorAll('.job-item')).find(
+    (el) => el.dataset.filepath === prog.filePath
+  );
+  if (!row) return;
+  const bar = row.querySelector('[data-role="bar"]');
+  const pct = row.querySelector('[data-role="pct"]');
+  const statusEl = row.querySelector('[data-role="status"]');
+  if (bar) bar.style.width = `${prog.percent}%`;
+  if (pct) pct.textContent = `${prog.percent}%`;
+  if (statusEl) {
+    statusEl.textContent = t('comic.itemProgress', {
+      current: prog.currentImage,
+      total: prog.totalImages,
+      out: prog.outputPages || 0
+    });
+  }
+}
+
+function stopComicJobListeners() {
+  if (state.comicEventSource) {
+    state.comicEventSource.close();
+    state.comicEventSource = null;
+  }
+  if (state.comicPollTimer) {
+    clearInterval(state.comicPollTimer);
+    state.comicPollTimer = null;
+  }
+}
+
+function subscribeToComicJob(jobId) {
+  stopComicJobListeners();
+  let currentJob = null;
+
+  const es = new EventSource(`/api/comic/jobs/${encodeURIComponent(jobId)}/events`);
+  state.comicEventSource = es;
+
+  es.addEventListener('job_update', (e) => {
+    currentJob = JSON.parse(e.data);
+    renderComicJobState(currentJob);
+  });
+
+  es.addEventListener('file_progress', (e) => {
+    const prog = JSON.parse(e.data);
+    if (!currentJob) return;
+    const item = currentJob.items.find((i) => i.filePath === prog.filePath);
+    if (item) {
+      item.percent = prog.percent;
+      item.currentImage = prog.currentImage;
+      item.outputPages = prog.outputPages;
+      updateComicItemProgressInPlace(currentJob, prog);
+    }
+  });
+
+  es.addEventListener('job_done', (e) => {
+    currentJob = JSON.parse(e.data);
+    renderComicJobState(currentJob);
+    stopComicJobListeners();
+  });
+
+  es.onerror = () => {
+    if (!state.comicPollTimer) {
+      state.comicPollTimer = setInterval(async () => {
+        try {
+          const latest = await apiJson(`/api/comic/jobs/${encodeURIComponent(jobId)}`);
+          currentJob = latest;
+          renderComicJobState(latest);
+          if (latest.status !== 'running' && latest.status !== 'cancelling') {
+            stopComicJobListeners();
+          }
+        } catch {
+          stopComicJobListeners();
+        }
+      }, 1500);
+    }
+  };
+}
+
+async function startComicConversion() {
+  if (!state.comicScanResult || state.selectedComicPaths.size === 0) return;
+
+  els.confirmComicConvertBtn.disabled = true;
+  els.confirmComicConvertBtn.textContent = t('common.initializing');
+
+  try {
+    const job = await apiJson('/api/comic/convert', {
+      method: 'POST',
+      body: JSON.stringify({
+        targetPath: state.comicScanResult.targetPath,
+        filePaths: Array.from(state.selectedComicPaths),
+        includeSubfolders: els.comicIncludeSubfolders.checked,
+        padMode: els.comicPadMode.value,
+        imageFormat: els.comicImageFormat.value,
+        optimizeMode: els.comicOptimizeMode.value,
+        splitDoublePages: els.comicSplitDoublePages.checked,
+        splitDirection: els.comicSplitDirection.value,
+        jpegQuality: 80,
+        normalizeNames: els.comicNormalizeNames.checked,
+        outputMode: els.comicOutputMode.value,
+        customOutputDir: els.comicCustomOutputInput.value.trim()
+      })
+    });
+
+    closeComicConfirmModal();
+    state.activeComicJobId = job.id;
+    renderComicJobState(job);
+    subscribeToComicJob(job.id);
+    els.comicProgressCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    showComicBanner('err', err.message);
+    updateComicModalSelectionUI();
+  }
+}
+
 function switchAppTab(tabName) {
   state.activeAppTab = tabName;
   els.appTabBtns.forEach((btn) => {
@@ -1589,6 +2065,7 @@ function switchAppTab(tabName) {
   els.videoTabPanel.classList.toggle('hidden', tabName !== 'video');
   els.mangaTabPanel.classList.toggle('hidden', tabName !== 'manga');
   els.pdfTabPanel.classList.toggle('hidden', tabName !== 'pdf');
+  els.comicTabPanel.classList.toggle('hidden', tabName !== 'comic');
 }
 
 /* Event Bindings */
@@ -1775,11 +2252,72 @@ els.pdfOpenOutputFolderBtn.addEventListener('click', async () => {
   }
 });
 
+/* Comic Event Bindings */
+els.comicBrowseBtn.addEventListener('click', () =>
+  openFolderModal(els.comicPathInput, { extensions: ['.cbz', '.cbr'] })
+);
+els.comicCustomBrowseBtn.addEventListener('click', () =>
+  openFolderModal(els.comicCustomOutputInput)
+);
+els.comicOutputMode.addEventListener('change', () => {
+  els.comicCustomOutputWrap.classList.toggle('hidden', els.comicOutputMode.value !== 'custom');
+});
+els.comicSplitDoublePages.addEventListener('change', () => {
+  els.comicSplitDirectionWrap.classList.toggle('hidden', !els.comicSplitDoublePages.checked);
+});
+els.comicScanForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  runComicScan();
+});
+els.reopenComicModalBtn.addEventListener('click', openComicConfirmModal);
+els.closeComicModalX.addEventListener('click', closeComicConfirmModal);
+els.cancelComicModalBtn.addEventListener('click', closeComicConfirmModal);
+els.confirmComicConvertBtn.addEventListener('click', startComicConversion);
+
+els.selectAllComicTargets.addEventListener('change', (e) => {
+  const ready = getReadyComicItems();
+  if (e.target.checked) {
+    state.selectedComicPaths = new Set(ready.map((i) => i.filePath));
+  } else {
+    state.selectedComicPaths.clear();
+  }
+  els.comicConfirmList.querySelectorAll('.comic-item-chk').forEach((chk) => {
+    chk.checked = e.target.checked;
+  });
+  updateComicModalSelectionUI();
+});
+
+els.comicCancelJobBtn.addEventListener('click', async () => {
+  if (!state.activeComicJobId) return;
+  try {
+    await apiJson(`/api/comic/jobs/${encodeURIComponent(state.activeComicJobId)}/cancel`, {
+      method: 'POST'
+    });
+  } catch (err) {
+    showComicBanner('err', err.message);
+  }
+});
+
+els.comicOpenOutputFolderBtn.addEventListener('click', async () => {
+  const target =
+    state.activeComicOutputFolder || state.comicScanResult?.outputRoot || els.comicPathInput.value.trim();
+  if (!target) return;
+  try {
+    await apiJson('/api/open-folder', {
+      method: 'POST',
+      body: JSON.stringify({ folderPath: target })
+    });
+  } catch (err) {
+    showComicBanner('err', err.message);
+  }
+});
+
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (!els.confirmModal.classList.contains('hidden')) closeConfirmModal();
     if (!els.mangaConfirmModal.classList.contains('hidden')) closeMangaConfirmModal();
     if (!els.pdfConfirmModal.classList.contains('hidden')) closePdfConfirmModal();
+    if (!els.comicConfirmModal.classList.contains('hidden')) closeComicConfirmModal();
     if (!els.folderModal.classList.contains('hidden')) closeFolderModal();
   }
 });
@@ -1794,6 +2332,10 @@ els.mangaConfirmModal.addEventListener('click', (e) => {
 
 els.pdfConfirmModal.addEventListener('click', (e) => {
   if (e.target === els.pdfConfirmModal) closePdfConfirmModal();
+});
+
+els.comicConfirmModal.addEventListener('click', (e) => {
+  if (e.target === els.comicConfirmModal) closeComicConfirmModal();
 });
 
 els.folderModal.addEventListener('click', (e) => {
@@ -1813,9 +2355,12 @@ window.addEventListener('x20-lang-changed', () => {
   if (state.mangaScanResult) renderMangaResults();
   if (state.pdfScanResult) renderPdfResults();
   if (state.lastPdfJob) renderPdfJobState(state.lastPdfJob);
+  if (state.comicScanResult) renderComicResults();
+  if (state.lastComicJob) renderComicJobState(state.lastComicJob);
   if (!els.confirmModal.classList.contains('hidden')) updateConfirmSelectionUI();
   if (!els.mangaConfirmModal.classList.contains('hidden')) updateMangaModalSelectionUI();
   if (!els.pdfConfirmModal.classList.contains('hidden')) updatePdfModalSelectionUI();
+  if (!els.comicConfirmModal.classList.contains('hidden')) updateComicModalSelectionUI();
 });
 
 applyDomTranslations();
