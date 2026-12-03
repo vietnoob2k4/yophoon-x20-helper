@@ -1,4 +1,10 @@
+const { t, setLanguage, applyDomTranslations } = window.i18n;
+
 const state = {
+  activeAppTab: 'video',
+  healthData: null,
+  lastJob: null,
+  lastPdfJob: null,
   activeAppTab: 'video',
   scanResult: null,
   activeFilter: 'all',
@@ -211,27 +217,32 @@ async function apiJson(url, options = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || `Lỗi máy chủ (${res.status})`);
+    throw new Error(data.error || t('common.serverError', { status: res.status }));
   }
   return data;
+}
+
+function renderHealthBadge() {
+  if (!state.healthData) return;
+  if (state.healthData.tooling?.ready) {
+    els.toolingBadge.textContent = t('health.ready');
+    els.toolingBadge.className = 'status-pill status-ok';
+  } else {
+    els.toolingBadge.textContent = t('health.missing');
+    els.toolingBadge.className = 'status-pill status-err';
+  }
 }
 
 async function loadHealth() {
   try {
     const data = await apiJson('/api/health');
-    if (data.tooling?.ready) {
-      els.toolingBadge.textContent = 'FFmpeg & FFprobe sẵn sàng';
-      els.toolingBadge.className = 'status-pill status-ok';
-    } else {
-      els.toolingBadge.textContent = 'Thiếu FFmpeg / FFprobe';
-      els.toolingBadge.className = 'status-pill status-err';
-      showBanner(
-        'err',
-        'Không tìm thấy FFmpeg hoặc FFprobe trên máy. Vui lòng cài FFmpeg và thêm vào biến môi trường PATH.'
-      );
+    state.healthData = data;
+    renderHealthBadge();
+    if (!data.tooling?.ready) {
+      showBanner('err', t('health.missingBanner'));
     }
   } catch (err) {
-    els.toolingBadge.textContent = 'Không kết nối được server';
+    els.toolingBadge.textContent = t('health.unreachable');
     els.toolingBadge.className = 'status-pill status-err';
     showBanner('err', err.message);
   }
@@ -244,11 +255,11 @@ function getIncompatibleFiles() {
 
 function renderMetadata(file) {
   const m = file.metadata;
-  if (!m) return '<span class="hint-text">Không có thông số</span>';
+  if (!m) return `<span class="hint-text">${escapeHtml(t('video.noMetadata'))}</span>`;
   const res = m.width && m.height ? `${m.width}×${m.height}` : '?';
   const fps = m.fps ? `${m.fps} fps` : '? fps';
   const vCodec = m.videoCodec ? m.videoCodec.toUpperCase() : '?';
-  const aCodec = m.hasAudio ? (m.audioCodec ? m.audioCodec.toUpperCase() : '?') : 'Không âm thanh';
+  const aCodec = m.hasAudio ? (m.audioCodec ? m.audioCodec.toUpperCase() : '?') : t('video.noAudio');
   const dur = formatDuration(m.durationSec);
   return `
     <div class="mono-text">${escapeHtml(res)} • ${escapeHtml(fps)} • ${escapeHtml(dur)}</div>
@@ -283,7 +294,7 @@ function renderScanTable() {
   if (filtered.length === 0) {
     els.filesTableBody.innerHTML = `
       <tr>
-        <td colspan="4" class="hint-text">Không có video nào khớp bộ lọc hiện tại.</td>
+        <td colspan="4" class="hint-text">${escapeHtml(t('video.emptyFilter'))}</td>
       </tr>
     `;
     return;
@@ -291,11 +302,11 @@ function renderScanTable() {
 
   els.filesTableBody.innerHTML = filtered
     .map((file) => {
-      let badgeHtml = '<span class="status-pill status-ok">Phù hợp</span>';
+      let badgeHtml = `<span class="status-pill status-ok">${escapeHtml(t('video.statusCompatible'))}</span>`;
       if (file.status === 'incompatible') {
-        badgeHtml = '<span class="status-pill status-warn">Không phù hợp</span>';
+        badgeHtml = `<span class="status-pill status-warn">${escapeHtml(t('video.statusIncompatible'))}</span>`;
       } else if (file.status === 'error') {
-        badgeHtml = '<span class="status-pill status-err">Lỗi đọc file</span>';
+        badgeHtml = `<span class="status-pill status-err">${escapeHtml(t('video.statusError'))}</span>`;
       }
 
       const reasonsHtml = file.reasons?.length
@@ -309,7 +320,7 @@ function renderScanTable() {
 
       const outputHtml =
         file.status === 'incompatible' && file.outputRelativePath
-          ? `<div class="output-preview">Đích: ${escapeHtml(file.outputRelativePath)}</div>`
+          ? `<div class="output-preview">${escapeHtml(t('video.outputPreview', { path: file.outputRelativePath }))}</div>`
           : '';
 
       return `
@@ -338,7 +349,7 @@ function updateConfirmSelectionUI() {
   els.selectAllIncompatible.indeterminate = selectedCount > 0 && selectedCount < total;
 
   els.confirmConvertBtn.disabled = selectedCount === 0;
-  els.confirmConvertBtn.textContent = `Xác nhận chuyển đổi (${selectedCount} file)`;
+  els.confirmConvertBtn.textContent = t('video.confirmBtnCount', { count: selectedCount });
 }
 
 function getClientOutputPreview(file) {
@@ -375,8 +386,8 @@ function openConfirmModal() {
   state.selectedPaths = new Set(incompatible.map((f) => f.filePath));
 
   const profile = scan.profile;
-  els.confirmModalTitle.textContent = `Phát hiện ${incompatible.length} file không phù hợp với Yophoon X20`;
-  els.confirmModalSubtitle.textContent = `Thư mục: ${scan.folderPath}`;
+  els.confirmModalTitle.textContent = t('video.modalTitleCount', { count: incompatible.length });
+  els.confirmModalSubtitle.textContent = t('video.modalSubtitle', { folder: scan.folderPath });
   els.targetSpecSummary.textContent = `MP4 • H.264 8-bit • ≤ ${profile.maxWidth}×${profile.maxHeight} • ≤ ${profile.maxFps}fps • AAC`;
 
   const outputMode = els.outputModeSelect.value;
@@ -431,13 +442,13 @@ function closeConfirmModal() {
 async function runScan() {
   const folderPath = els.folderInput.value.trim();
   if (!folderPath) {
-    showBanner('warn', 'Vui lòng nhập hoặc chọn một thư mục trước khi quét.');
+    showBanner('warn', t('video.enterFolderWarn'));
     return;
   }
 
   hideBanner();
   els.scanBtn.disabled = true;
-  els.scanBtn.textContent = 'Đang quét...';
+  els.scanBtn.textContent = t('video.scanningBtn');
 
   try {
     const result = await apiJson('/api/scan', {
@@ -457,27 +468,25 @@ async function runScan() {
     renderScanTable();
 
     if (result.summary.total === 0) {
-      showBanner('warn', 'Không tìm thấy file video nào trong thư mục đã chọn.');
+      showBanner('warn', t('video.noVideosWarn'));
     } else if (result.summary.incompatible > 0) {
       openConfirmModal();
     } else if (result.summary.errors > 0) {
-      showBanner('warn', `Có ${result.summary.errors} file bị lỗi không thể đọc thông tin media.`);
+      showBanner('warn', t('video.readErrorsWarn', { count: result.summary.errors }));
     } else {
-      showBanner(
-        'ok',
-        `Tuyệt vời! Tất cả ${result.summary.compatible} video đều đã tương thích với Yophoon X20, không cần chuyển đổi.`
-      );
+      showBanner('ok', t('video.allCompatibleOk', { count: result.summary.compatible }));
     }
   } catch (err) {
     showBanner('err', err.message);
   } finally {
     els.scanBtn.disabled = false;
-    els.scanBtn.textContent = 'Quét thư mục';
+    els.scanBtn.textContent = t('video.scanBtn');
   }
 }
 
 function renderJobState(job) {
   if (!job) return;
+  state.lastJob = job;
   if (job.outputFolder) {
     state.activeJobOutputFolder = job.outputFolder;
   }
@@ -503,36 +512,43 @@ function renderJobState(job) {
   if (job.status === 'running') {
     const activeIdx = job.items.findIndex((i) => i.status === 'converting');
     const stepNum = activeIdx >= 0 ? activeIdx + 1 : job.completedCount + 1;
-    els.jobSummaryText.textContent = `Đang chuyển đổi file ${stepNum}/${total}... (${job.completedCount} hoàn tất)`;
+    els.jobSummaryText.textContent = t('video.jobRunning', {
+      step: stepNum,
+      total,
+      done: job.completedCount
+    });
   } else if (job.status === 'cancelling') {
-    els.jobSummaryText.textContent = 'Đang dừng tiến trình chuyển đổi...';
+    els.jobSummaryText.textContent = t('video.jobCancelling');
   } else if (job.status === 'completed') {
-    els.jobSummaryText.textContent = `Hoàn tất! Đã chuyển đổi thành công ${job.completedCount}/${total} file.`;
-    showBanner('ok', `Đã chuyển đổi xong ${job.completedCount} file sang chuẩn Yophoon X20.`);
+    els.jobSummaryText.textContent = t('video.jobCompleted', { done: job.completedCount, total });
+    showBanner('ok', t('video.jobCompletedBanner', { done: job.completedCount }));
   } else if (job.status === 'cancelled') {
-    els.jobSummaryText.textContent = `Đã hủy. Hoàn thành ${job.completedCount}/${total} file trước khi dừng.`;
-    showBanner('warn', 'Tiến trình chuyển đổi đã được hủy.');
+    els.jobSummaryText.textContent = t('video.jobCancelled', { done: job.completedCount, total });
+    showBanner('warn', t('video.jobCancelledBanner'));
   } else {
-    els.jobSummaryText.textContent = `Kết thúc: ${job.completedCount} thành công, ${job.failedCount} thất bại.`;
-    showBanner('warn', `Chuyển đổi xong với ${job.failedCount} file lỗi.`);
+    els.jobSummaryText.textContent = t('video.jobEnded', {
+      done: job.completedCount,
+      failed: job.failedCount
+    });
+    showBanner('warn', t('video.jobFailedBanner', { failed: job.failedCount }));
   }
 
   els.jobItemsList.innerHTML = job.items
     .map((item) => {
       let pillClass = 'status-neutral';
-      let statusText = 'Chờ xử lý';
+      let statusText = t('common.pending');
       if (item.status === 'converting') {
         pillClass = 'status-info';
-        statusText = item.speed ? `Đang chuyển (${item.speed})` : 'Đang chuyển';
+        statusText = item.speed ? t('video.convertingSpeed', { speed: item.speed }) : t('video.converting');
       } else if (item.status === 'done') {
         pillClass = 'status-ok';
-        statusText = `Hoàn tất (${formatBytes(item.outputSize || 0)})`;
+        statusText = t('video.itemDone', { size: formatBytes(item.outputSize || 0) });
       } else if (item.status === 'failed') {
         pillClass = 'status-err';
-        statusText = 'Thất bại';
+        statusText = t('common.failed');
       } else if (item.status === 'cancelled') {
         pillClass = 'status-warn';
-        statusText = 'Đã hủy';
+        statusText = t('common.cancelled');
       }
 
       const pct = item.status === 'done' ? 100 : item.percent || 0;
@@ -579,7 +595,7 @@ function updateJobItemProgressInPlace(job, prog) {
   if (bar) bar.style.width = `${prog.percent}%`;
   if (pct) pct.textContent = `${prog.percent}%`;
   if (statusEl) {
-    statusEl.textContent = prog.speed ? `Đang chuyển (${prog.speed})` : 'Đang chuyển';
+    statusEl.textContent = prog.speed ? t('video.convertingSpeed', { speed: prog.speed }) : t('video.converting');
   }
 }
 
@@ -646,7 +662,7 @@ async function startConversion() {
   if (!state.scanResult || state.selectedPaths.size === 0) return;
 
   els.confirmConvertBtn.disabled = true;
-  els.confirmConvertBtn.textContent = 'Đang khởi tạo...';
+  els.confirmConvertBtn.textContent = t('common.initializing');
 
   try {
     const job = await apiJson('/api/convert', {
@@ -680,7 +696,7 @@ async function loadBrowsePath(targetPath = '') {
     state.currentBrowsePath = data.currentPath;
     state.parentBrowsePath = data.parentPath;
 
-    els.currentBrowsePath.textContent = data.currentPath || 'Chọn ổ đĩa / thư mục';
+    els.currentBrowsePath.textContent = data.currentPath || t('folderModal.selectDriveOrFolder');
     els.browseUpBtn.disabled = data.parentPath === null;
     els.chooseCurrentFolderBtn.disabled = !data.currentPath;
 
@@ -720,7 +736,7 @@ async function loadBrowsePath(targetPath = '') {
       .join('');
 
     if (!dirItemsHtml && !fileItemsHtml) {
-      els.folderEntriesList.innerHTML = '<div class="hint-text">Không có thư mục con hoặc file phù hợp.</div>';
+      els.folderEntriesList.innerHTML = `<div class="hint-text">${escapeHtml(t('folderModal.empty'))}</div>`;
     } else {
       els.folderEntriesList.innerHTML = `${dirItemsHtml}${fileItemsHtml}`;
       els.folderEntriesList.querySelectorAll('.folder-entry-btn').forEach((btn) => {
@@ -813,8 +829,7 @@ function renderMangaResults() {
   });
 
   if (filtered.length === 0) {
-    els.mangaGroupsList.innerHTML =
-      '<div class="hint-text">Không có thư mục truyện nào khớp bộ lọc hiện tại.</div>';
+    els.mangaGroupsList.innerHTML = `<div class="hint-text">${escapeHtml(t('manga.emptyFilter'))}</div>`;
     return;
   }
 
@@ -823,10 +838,16 @@ function renderMangaResults() {
       const isExpanded = state.expandedMangaFolders.has(group.folderPath);
       const statusBadge =
         group.renameCount > 0
-          ? `<span class="status-pill status-warn">${group.renameCount}/${group.totalImages} ảnh cần đổi tên</span>`
+          ? `<span class="status-pill status-warn">${escapeHtml(
+              t('manga.badgeNeedsRename', { rename: group.renameCount, total: group.totalImages })
+            )}</span>`
           : group.conflictCount > 0
-            ? `<span class="status-pill status-err">${group.conflictCount} trùng tên</span>`
-            : `<span class="status-pill status-ok">Đã đúng thứ tự (${group.totalImages} ảnh)</span>`;
+            ? `<span class="status-pill status-err">${escapeHtml(
+                t('manga.badgeConflicts', { count: group.conflictCount })
+              )}</span>`
+            : `<span class="status-pill status-ok">${escapeHtml(
+                t('manga.badgeClean', { total: group.totalImages })
+              )}</span>`;
 
       const previewSource = group.renameItems.length > 0 ? group.renameItems.slice(0, 4) : [];
       const previewChips = previewSource
@@ -838,7 +859,9 @@ function renderMangaResults() {
 
       const unchangedSample =
         group.renameItems.length === 0 && group.sampleUnchanged?.length
-          ? `<div class="file-sub mono-text">Ví dụ hiện tại: ${escapeHtml(group.sampleUnchanged.join(', '))}</div>`
+          ? `<div class="file-sub mono-text">${escapeHtml(
+              t('manga.sampleCurrent', { sample: group.sampleUnchanged.join(', ') })
+            )}</div>`
           : '';
 
       const conflictChips = group.conflictItems?.length
@@ -861,7 +884,12 @@ function renderMangaResults() {
               )
               .join('')}</div>${
               group.renameItems.length > detailsPreviewLimit
-                ? `<div class="file-sub">Đang hiển thị ${detailsPreviewLimit}/${group.renameItems.length} file đầu tiên để tránh giật trình duyệt; khi xác nhận vẫn đổi tên đủ 100%.</div>`
+                ? `<div class="file-sub">${escapeHtml(
+                    t('manga.previewLimitNote', {
+                      limit: detailsPreviewLimit,
+                      total: group.renameItems.length
+                    })
+                  )}</div>`
                 : ''
             }`
           : '';
@@ -870,7 +898,9 @@ function renderMangaResults() {
         group.renameItems.length > 4
           ? `<button type="button" class="btn btn-secondary btn-sm toggle-manga-details-btn" data-folder="${escapeHtml(
               group.folderPath
-            )}">${isExpanded ? 'Thu gọn' : `Xem tất cả (${group.renameItems.length})`}</button>`
+            )}">${escapeHtml(
+              isExpanded ? t('manga.collapse') : t('manga.expandAll', { count: group.renameItems.length })
+            )}</button>`
           : '';
 
       return `
@@ -878,7 +908,9 @@ function renderMangaResults() {
           <div class="manga-group-top">
             <div>
               <div class="file-name">${escapeHtml(group.relativePath === '.' ? group.folderName : group.relativePath)}</div>
-              <div class="file-sub mono-text">Đệm ${group.padWidth} chữ số • Tổng ${group.totalImages} ảnh</div>
+              <div class="file-sub mono-text">${escapeHtml(
+                t('manga.groupMeta', { pad: group.padWidth, total: group.totalImages })
+              )}</div>
             </div>
             <div class="header-actions">
               ${statusBadge}
@@ -925,7 +957,10 @@ function updateMangaModalSelectionUI() {
   }
   const selectedSubCount = state.selectedMangaSubfolders.size;
   els.confirmMangaRenameBtn.disabled = selectedTargets === 0;
-  els.confirmMangaRenameBtn.textContent = `Xác nhận đổi tên (${selectedFileCount} ảnh, ${selectedSubCount} thư mục)`;
+  els.confirmMangaRenameBtn.textContent = t('manga.confirmBtn', {
+    files: selectedFileCount,
+    folders: selectedSubCount
+  });
 }
 
 function openMangaConfirmModal() {
@@ -936,13 +971,19 @@ function openMangaConfirmModal() {
   state.selectedMangaFolders = new Set(groups.map((g) => g.folderPath));
   state.selectedMangaSubfolders = new Set(subfolders.map((s) => s.oldPath));
 
-  els.mangaConfirmModalTitle.textContent = `Phát hiện ${groups.length} thư mục ảnh và ${subfolders.length} thư mục con cần đổi tên`;
-  els.mangaConfirmModalSubtitle.textContent = `Thư mục gốc: ${scan.rootPath}`;
-  els.mangaModalSummaryPill.textContent = `${scan.summary.filesToRename} ảnh • ${scan.summary.foldersToRename} thư mục`;
+  els.mangaConfirmModalTitle.textContent = t('manga.modalTitleCount', {
+    groups: groups.length,
+    subfolders: subfolders.length
+  });
+  els.mangaConfirmModalSubtitle.textContent = t('manga.modalSubtitle', { root: scan.rootPath });
+  els.mangaModalSummaryPill.textContent = t('manga.modalSummaryPill', {
+    files: scan.summary.filesToRename,
+    folders: scan.summary.foldersToRename
+  });
 
   const groupsHtml = groups.length
     ? `
-      <div class="manga-section-label">1. Thư mục truyện có ảnh cần đánh số lại (1 → 01)</div>
+      <div class="manga-section-label">${escapeHtml(t('manga.sectionGroups'))}</div>
       ${groups
         .map((g, idx) => {
           const id = `mg_grp_${idx}`;
@@ -953,7 +994,8 @@ function openMangaConfirmModal() {
                 `<span class="rename-pair-chip">${escapeHtml(item.oldName)} → ${escapeHtml(item.newName)}</span>`
             )
             .join('');
-          const moreCount = g.renameItems.length > 4 ? ` (+${g.renameItems.length - 4} ảnh nữa)` : '';
+          const moreCount =
+            g.renameItems.length > 4 ? t('manga.moreImages', { count: g.renameItems.length - 4 }) : '';
           return `
             <label class="incompatible-item" for="${id}">
               <input
@@ -966,7 +1008,9 @@ function openMangaConfirmModal() {
               <div class="incompatible-content">
                 <div class="incompatible-title-row">
                   <span class="file-name">${escapeHtml(g.relativePath === '.' ? g.folderName : g.relativePath)}</span>
-                  <span class="mono-text">${g.renameCount} ảnh (đệm ${g.padWidth} số)</span>
+                  <span class="mono-text">${escapeHtml(
+                    t('manga.groupCountPad', { count: g.renameCount, pad: g.padWidth })
+                  )}</span>
                 </div>
                 <div class="reason-list">${previews}</div>
                 ${moreCount ? `<div class="file-sub">${escapeHtml(moreCount)}</div>` : ''}
@@ -980,7 +1024,7 @@ function openMangaConfirmModal() {
 
   const subfoldersHtml = subfolders.length
     ? `
-      <div class="manga-section-label">2. Thư mục con có số thứ tự cần đổi tên (Chap 1 → Chap 01)</div>
+      <div class="manga-section-label">${escapeHtml(t('manga.sectionSubfolders'))}</div>
       ${subfolders
         .map((sub, idx) => {
           const id = `mg_sub_${idx}`;
@@ -996,7 +1040,7 @@ function openMangaConfirmModal() {
               <div class="incompatible-content">
                 <div class="incompatible-title-row">
                   <span class="file-name">${escapeHtml(sub.oldName)} → ${escapeHtml(sub.newName)}</span>
-                  <span class="mono-text">Đệm ${sub.padWidth} số</span>
+                  <span class="mono-text">${escapeHtml(t('manga.padDigits', { pad: sub.padWidth }))}</span>
                 </div>
                 <div class="file-sub mono-text">${escapeHtml(sub.relativePath)}</div>
               </div>
@@ -1038,13 +1082,13 @@ function closeMangaConfirmModal() {
 async function runMangaScan(openModalOnChanges = true) {
   const rootPath = els.mangaFolderInput.value.trim();
   if (!rootPath) {
-    showMangaBanner('warn', 'Vui lòng nhập hoặc chọn thư mục chứa các bộ truyện.');
+    showMangaBanner('warn', t('manga.enterFolderWarn'));
     return;
   }
 
   hideMangaBanner();
   els.mangaScanBtn.disabled = true;
-  els.mangaScanBtn.textContent = 'Đang quét...';
+  els.mangaScanBtn.textContent = t('manga.scanningBtn');
 
   try {
     const result = await apiJson('/api/manga/scan', {
@@ -1063,27 +1107,27 @@ async function runMangaScan(openModalOnChanges = true) {
     renderMangaResults();
 
     if (result.summary.totalImages === 0 && result.summary.foldersToRename === 0) {
-      showMangaBanner('warn', 'Không tìm thấy file ảnh nào trong thư mục đã chọn.');
+      showMangaBanner('warn', t('manga.noImagesWarn'));
     } else if (result.summary.filesToRename > 0 || result.summary.foldersToRename > 0) {
       if (openModalOnChanges) {
         openMangaConfirmModal();
       }
     } else if (result.summary.conflicts > 0) {
-      showMangaBanner(
-        'warn',
-        `Có ${result.summary.conflicts} file bị trùng tên nên không thể tự động đổi.`
-      );
+      showMangaBanner('warn', t('manga.conflictsWarn', { count: result.summary.conflicts }));
     } else {
       showMangaBanner(
         'ok',
-        `Tuyệt vời! Tất cả ${result.summary.totalImages} ảnh trong ${result.summary.mangaFoldersWithImages} thư mục đã được đánh số chuẩn, sẵn sàng sắp xếp đúng trên Yophoon!`
+        t('manga.allCleanOk', {
+          images: result.summary.totalImages,
+          folders: result.summary.mangaFoldersWithImages
+        })
       );
     }
   } catch (err) {
     showMangaBanner('err', err.message);
   } finally {
     els.mangaScanBtn.disabled = false;
-    els.mangaScanBtn.textContent = 'Quét toàn bộ truyện';
+    els.mangaScanBtn.textContent = t('manga.scanBtn');
   }
 }
 
@@ -1091,7 +1135,7 @@ async function executeMangaRenameAction() {
   if (!state.mangaScanResult) return;
 
   els.confirmMangaRenameBtn.disabled = true;
-  els.confirmMangaRenameBtn.textContent = 'Đang đổi tên...';
+  els.confirmMangaRenameBtn.textContent = t('manga.renamingBtn');
 
   try {
     const res = await apiJson('/api/manga/rename', {
@@ -1114,12 +1158,19 @@ async function executeMangaRenameAction() {
     if (res.errors?.length > 0) {
       showMangaBanner(
         'warn',
-        `Đã đổi tên ${res.renamedFiles} ảnh và ${res.renamedFolders} thư mục con, nhưng có ${res.errors.length} lỗi (ví dụ file đang được mở).`
+        t('manga.doneWithErrors', {
+          files: res.renamedFiles,
+          folders: res.renamedFolders,
+          errors: res.errors.length
+        })
       );
     } else {
       showMangaBanner(
         'ok',
-        `Hoàn tất! Đã đổi tên ${res.renamedFiles} ảnh và ${res.renamedFolders} thư mục con sang chuẩn 01, 02... để Yophoon sắp xếp đúng thứ tự.`
+        t('manga.doneOk', {
+          files: res.renamedFiles,
+          folders: res.renamedFolders
+        })
       );
     }
   } catch (err) {
@@ -1164,8 +1215,7 @@ function renderPdfResults() {
   }
 
   if (scan.items.length === 0) {
-    els.pdfTableBody.innerHTML =
-      '<tr><td colspan="4" class="hint-text">Không tìm thấy file .pdf nào.</td></tr>';
+    els.pdfTableBody.innerHTML = `<tr><td colspan="4" class="hint-text">${escapeHtml(t('pdf.emptyList'))}</td></tr>`;
     return;
   }
 
@@ -1173,13 +1223,15 @@ function renderPdfResults() {
     .map((item) => {
       const badge =
         item.status === 'ready'
-          ? '<span class="status-pill status-ok">Sẵn sàng</span>'
-          : `<span class="status-pill status-err">${escapeHtml(item.error || 'Lỗi')}</span>`;
+          ? `<span class="status-pill status-ok">${escapeHtml(t('pdf.statusReady'))}</span>`
+          : `<span class="status-pill status-err">${escapeHtml(item.error || t('common.error'))}</span>`;
 
       const outputHtml =
         item.status === 'ready'
           ? `<div class="mono-text">${escapeHtml(item.outputRelativeFolder)}</div>
-             <div class="file-sub mono-text">${escapeHtml(item.sampleRange || '')} (đệm ${item.pagePadWidth} số)</div>`
+             <div class="file-sub mono-text">${escapeHtml(item.sampleRange || '')} ${escapeHtml(
+               t('pdf.padInfo', { pad: item.pagePadWidth })
+             )}</div>`
           : '<span class="hint-text">--</span>';
 
       return `
@@ -1188,7 +1240,9 @@ function renderPdfResults() {
             <div class="file-name">${escapeHtml(item.fileName)}</div>
             <div class="file-sub mono-text">${escapeHtml(item.relativePath)}</div>
           </td>
-          <td class="mono-text">${item.pageCount} trang • ${escapeHtml(formatBytes(item.sizeBytes))}</td>
+          <td class="mono-text">${escapeHtml(
+            t('pdf.pagesSize', { pages: item.pageCount, size: formatBytes(item.sizeBytes) })
+          )}</td>
           <td>${outputHtml}</td>
           <td>${badge}</td>
         </tr>
@@ -1213,7 +1267,10 @@ function updatePdfModalSelectionUI() {
   }
 
   els.confirmPdfConvertBtn.disabled = selected === 0;
-  els.confirmPdfConvertBtn.textContent = `Xác nhận chuyển sang ảnh (${selected} PDF • ${selectedPages} trang)`;
+  els.confirmPdfConvertBtn.textContent = t('pdf.confirmBtnCount', {
+    count: selected,
+    pages: selectedPages
+  });
 }
 
 function openPdfConfirmModal() {
@@ -1222,8 +1279,11 @@ function openPdfConfirmModal() {
   if (!scan || ready.length === 0) return;
 
   state.selectedPdfPaths = new Set(ready.map((i) => i.filePath));
-  els.pdfConfirmModalTitle.textContent = `Phát hiện ${ready.length} file PDF sẵn sàng xuất thành ${scan.summary.totalPages} ảnh`;
-  els.pdfConfirmModalSubtitle.textContent = `Nguồn: ${scan.targetPath}`;
+  els.pdfConfirmModalTitle.textContent = t('pdf.modalTitleCount', {
+    count: ready.length,
+    pages: scan.summary.totalPages
+  });
+  els.pdfConfirmModalSubtitle.textContent = t('pdf.modalSubtitle', { path: scan.targetPath });
   els.pdfModalSummaryPill.textContent = `${scan.imageFormat.toUpperCase()} • ${els.pdfDpi.value} DPI`;
 
   els.pdfConfirmList.innerHTML = ready
@@ -1241,7 +1301,9 @@ function openPdfConfirmModal() {
           <div class="incompatible-content">
             <div class="incompatible-title-row">
               <span class="file-name">${escapeHtml(item.fileName)}</span>
-              <span class="mono-text">${item.pageCount} trang • ${escapeHtml(formatBytes(item.sizeBytes))}</span>
+              <span class="mono-text">${escapeHtml(
+                t('pdf.pagesSize', { pages: item.pageCount, size: formatBytes(item.sizeBytes) })
+              )}</span>
             </div>
             <div class="output-preview">→ ${escapeHtml(item.outputRelativeFolder)} / ${escapeHtml(
               item.sampleRange || ''
@@ -1272,13 +1334,13 @@ function closePdfConfirmModal() {
 async function runPdfScan() {
   const targetPath = els.pdfPathInput.value.trim();
   if (!targetPath) {
-    showPdfBanner('warn', 'Vui lòng chọn file PDF hoặc thư mục chứa file PDF.');
+    showPdfBanner('warn', t('pdf.enterPathWarn'));
     return;
   }
 
   hidePdfBanner();
   els.pdfScanBtn.disabled = true;
-  els.pdfScanBtn.textContent = 'Đang quét PDF...';
+  els.pdfScanBtn.textContent = t('pdf.scanningBtn');
 
   try {
     const result = await apiJson('/api/pdf/scan', {
@@ -1299,22 +1361,23 @@ async function runPdfScan() {
     renderPdfResults();
 
     if (result.summary.totalPdfs === 0) {
-      showPdfBanner('warn', 'Không tìm thấy file .pdf nào trong thư mục đã chọn.');
+      showPdfBanner('warn', t('pdf.noPdfsWarn'));
     } else if (result.summary.readyPdfs > 0) {
       openPdfConfirmModal();
     } else {
-      showPdfBanner('err', 'Tất cả file PDF tìm thấy đều bị lỗi hoặc có mật khẩu bảo vệ.');
+      showPdfBanner('err', t('pdf.allError'));
     }
   } catch (err) {
     showPdfBanner('err', err.message);
   } finally {
     els.pdfScanBtn.disabled = false;
-    els.pdfScanBtn.textContent = 'Quét file PDF';
+    els.pdfScanBtn.textContent = t('pdf.scanBtn');
   }
 }
 
 function renderPdfJobState(job) {
   if (!job) return;
+  state.lastPdfJob = job;
   if (job.outputFolder) state.activePdfOutputFolder = job.outputFolder;
   els.pdfProgressCard.classList.remove('hidden');
 
@@ -1337,36 +1400,46 @@ function renderPdfJobState(job) {
   if (job.status === 'running') {
     const activeIdx = job.items.findIndex((i) => i.status === 'converting');
     const stepNum = activeIdx >= 0 ? activeIdx + 1 : job.completedCount + 1;
-    els.pdfJobSummaryText.textContent = `Đang xuất ảnh PDF ${stepNum}/${total}... (${job.completedCount} hoàn tất)`;
+    els.pdfJobSummaryText.textContent = t('pdf.jobRunning', {
+      step: stepNum,
+      total,
+      done: job.completedCount
+    });
   } else if (job.status === 'cancelling') {
-    els.pdfJobSummaryText.textContent = 'Đang dừng xuất ảnh...';
+    els.pdfJobSummaryText.textContent = t('pdf.jobCancelling');
   } else if (job.status === 'completed') {
-    els.pdfJobSummaryText.textContent = `Hoàn tất! Đã xuất ảnh thành công cho ${job.completedCount}/${total} file PDF.`;
-    showPdfBanner('ok', `Đã chuyển xong ${job.completedCount} file PDF thành danh sách ảnh theo thứ tự.`);
+    els.pdfJobSummaryText.textContent = t('pdf.jobCompleted', { done: job.completedCount, total });
+    showPdfBanner('ok', t('pdf.jobCompletedBanner', { done: job.completedCount }));
   } else if (job.status === 'cancelled') {
-    els.pdfJobSummaryText.textContent = `Đã hủy. Hoàn thành ${job.completedCount}/${total} file trước khi dừng.`;
-    showPdfBanner('warn', 'Tiến trình xuất ảnh PDF đã bị hủy.');
+    els.pdfJobSummaryText.textContent = t('pdf.jobCancelled', { done: job.completedCount, total });
+    showPdfBanner('warn', t('pdf.jobCancelledBanner'));
   } else {
-    els.pdfJobSummaryText.textContent = `Kết thúc: ${job.completedCount} thành công, ${job.failedCount} thất bại.`;
-    showPdfBanner('warn', `Hoàn tất với ${job.failedCount} file PDF bị lỗi.`);
+    els.pdfJobSummaryText.textContent = t('pdf.jobEnded', {
+      done: job.completedCount,
+      failed: job.failedCount
+    });
+    showPdfBanner('warn', t('pdf.jobFailedBanner', { failed: job.failedCount }));
   }
 
   els.pdfJobItemsList.innerHTML = job.items
     .map((item) => {
       let pillClass = 'status-neutral';
-      let statusText = 'Chờ xử lý';
+      let statusText = t('common.pending');
       if (item.status === 'converting') {
         pillClass = 'status-info';
-        statusText = `Trang ${item.currentPage}/${item.pageCount}`;
+        statusText = t('pdf.pageProgress', { current: item.currentPage, total: item.pageCount });
       } else if (item.status === 'done') {
         pillClass = 'status-ok';
-        statusText = `Hoàn tất (${item.pageCount} ảnh • ${formatBytes(item.totalBytesWritten || 0)})`;
+        statusText = t('pdf.itemDone', {
+          pages: item.pageCount,
+          size: formatBytes(item.totalBytesWritten || 0)
+        });
       } else if (item.status === 'failed') {
         pillClass = 'status-err';
-        statusText = 'Thất bại';
+        statusText = t('common.failed');
       } else if (item.status === 'cancelled') {
         pillClass = 'status-warn';
-        statusText = 'Đã hủy';
+        statusText = t('common.cancelled');
       }
 
       const pct = item.status === 'done' ? 100 : item.percent || 0;
@@ -1412,7 +1485,7 @@ function updatePdfItemProgressInPlace(job, prog) {
   const statusEl = row.querySelector('[data-role="status"]');
   if (bar) bar.style.width = `${prog.percent}%`;
   if (pct) pct.textContent = `${prog.percent}%`;
-  if (statusEl) statusEl.textContent = `Trang ${prog.currentPage}/${prog.totalPages}`;
+  if (statusEl) statusEl.textContent = t('pdf.pageProgress', { current: prog.currentPage, total: prog.totalPages });
 }
 
 function stopPdfJobListeners() {
@@ -1477,7 +1550,7 @@ async function startPdfConversion() {
   if (!state.pdfScanResult || state.selectedPdfPaths.size === 0) return;
 
   els.confirmPdfConvertBtn.disabled = true;
-  els.confirmPdfConvertBtn.textContent = 'Đang khởi tạo...';
+  els.confirmPdfConvertBtn.textContent = t('common.initializing');
 
   try {
     const job = await apiJson('/api/pdf/convert', {
@@ -1727,4 +1800,23 @@ els.folderModal.addEventListener('click', (e) => {
   if (e.target === els.folderModal) closeFolderModal();
 });
 
+document.querySelectorAll('.lang-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    setLanguage(btn.dataset.lang);
+  });
+});
+
+window.addEventListener('x20-lang-changed', () => {
+  renderHealthBadge();
+  if (state.scanResult) renderScanTable();
+  if (state.lastJob) renderJobState(state.lastJob);
+  if (state.mangaScanResult) renderMangaResults();
+  if (state.pdfScanResult) renderPdfResults();
+  if (state.lastPdfJob) renderPdfJobState(state.lastPdfJob);
+  if (!els.confirmModal.classList.contains('hidden')) updateConfirmSelectionUI();
+  if (!els.mangaConfirmModal.classList.contains('hidden')) updateMangaModalSelectionUI();
+  if (!els.pdfConfirmModal.classList.contains('hidden')) updatePdfModalSelectionUI();
+});
+
+applyDomTranslations();
 loadHealth();

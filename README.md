@@ -1,5 +1,7 @@
 # Yophoon X20 Toolkit (Video, Manga & PDF)
 
+[Tiếng Việt](README.md) | [English](README.en.md) | [Русский](README.ru.md)
+
 Công cụ Node.js kèm giao diện web gồm 3 tab hỗ trợ máy nghe nhạc **Yophoon X20**:
 
 1. **Tab Chuyển đổi Video (MP4):** Quét thư mục video, phát hiện file không tương thích với X20, hiển thị modal liệt kê lý do chi tiết và chuyển đổi hàng loạt sang MP4 (`H.264 Main L3.1`, `yuv420p` 8-bit, `AAC Stereo`, `≤ 30fps`, `800×480` hoặc `720p`).
@@ -13,7 +15,19 @@ Công cụ Node.js kèm giao diện web gồm 3 tab hỗ trợ máy nghe nhạc 
 
 ## Cách chạy
 
+### Khởi chạy nhanh (tự động cài đặt môi trường)
+
+Chạy script `start.sh` ở thư mục gốc để tự động kiểm tra/cài đặt Node.js, FFmpeg, thư viện npm và mở ứng dụng (hỗ trợ Linux, macOS, WSL, Windows Git Bash):
+
 ```bash
+./start.sh
+```
+
+### Chạy thủ công
+
+```bash
+cd yophoon-x20-converter
+npm install
 npm start
 ```
 
@@ -21,11 +35,15 @@ Mặc định server chạy tại `http://127.0.0.1:3456` và tự động mở 
 Để chạy không tự mở trình duyệt:
 
 ```bash
+cd yophoon-x20-converter
 node src/server.js --no-open
 ```
+
+(Hoặc `./start.sh --no-open`)
 
 ## Chạy kiểm thử
 
 ```bash
+cd yophoon-x20-converter
 npm test
 ```

@@ -13,23 +13,28 @@
         <div class="brand-icon" aria-hidden="true">X20</div>
         <div>
           <h1>Yophoon X20 Toolkit</h1>
-          <p class="subtitle">Chuyển đổi video MP4, đánh số ảnh Manga (01..10000) & xuất PDF thành ảnh theo thứ tự</p>
+          <p class="subtitle" data-i18n="app.subtitle">Chuyển đổi video MP4, đánh số ảnh Manga (01..10000) & xuất PDF thành ảnh theo thứ tự</p>
         </div>
       </div>
       <div class="topbar-badges">
-        <span id="toolingBadge" class="status-pill status-neutral">Đang kiểm tra FFmpeg...</span>
-        <span class="status-pill status-info">Video • Ảnh Manga • PDF → Ảnh</span>
+        <span id="toolingBadge" class="status-pill status-neutral" data-i18n="health.checking">Đang kiểm tra FFmpeg...</span>
+        <span class="status-pill status-info" data-i18n="app.badges.features">Video • Ảnh Manga • PDF → Ảnh</span>
+        <div class="lang-switcher" role="group" data-i18n-aria-label="app.lang.label" aria-label="Ngôn ngữ">
+          <button type="button" class="lang-btn active" data-lang="vi" aria-pressed="true">VI</button>
+          <button type="button" class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
+          <button type="button" class="lang-btn" data-lang="ru" aria-pressed="false">RU</button>
+        </div>
       </div>
     </header>
 
-    <nav class="app-tabs" role="tablist" aria-label="Chức năng chính">
-      <button type="button" class="app-tab-btn active" data-app-tab="video" role="tab" aria-selected="true">
+    <nav class="app-tabs" role="tablist" data-i18n-aria-label="tabs.aria" aria-label="Chức năng chính">
+      <button type="button" class="app-tab-btn active" data-app-tab="video" role="tab" aria-selected="true" data-i18n="tabs.video">
         Chuyển đổi Video (MP4)
       </button>
-      <button type="button" class="app-tab-btn" data-app-tab="manga" role="tab" aria-selected="false">
+      <button type="button" class="app-tab-btn" data-app-tab="manga" role="tab" aria-selected="false" data-i18n="tabs.manga">
         Đổi tên Ảnh / Manga (01, 02...)
       </button>
-      <button type="button" class="app-tab-btn" data-app-tab="pdf" role="tab" aria-selected="false">
+      <button type="button" class="app-tab-btn" data-app-tab="pdf" role="tab" aria-selected="false" data-i18n="tabs.pdf">
         Chuyển PDF → Ảnh (01, 02...)
       </button>
     </nav>
@@ -39,8 +44,8 @@
       <!-- Scan Control Panel -->
       <section class="card control-card">
         <div class="card-header">
-          <h2>1. Chọn thư mục cần quét</h2>
-          <span class="hint-text">Hỗ trợ dán đường dẫn hoặc duyệt thư mục trực tiếp trên máy</span>
+          <h2 data-i18n="video.step1Title">1. Chọn thư mục cần quét</h2>
+          <span class="hint-text" data-i18n="video.step1Hint">Hỗ trợ dán đường dẫn hoặc duyệt thư mục trực tiếp trên máy</span>
         </div>
 
         <form id="scanForm" class="scan-form">
@@ -49,33 +54,34 @@
               id="folderInput"
               type="text"
               class="text-input"
+              data-i18n-placeholder="video.folderPlaceholder"
               placeholder="Ví dụ: D:\Videos\Yophoon hoặc C:\Users\...\Videos"
               autocomplete="off"
               required
             />
-            <button type="button" id="browseBtn" class="btn btn-secondary">
+            <button type="button" id="browseBtn" class="btn btn-secondary" data-i18n="common.browseFolder">
               Chọn thư mục...
             </button>
-            <button type="submit" id="scanBtn" class="btn btn-primary">
+            <button type="submit" id="scanBtn" class="btn btn-primary" data-i18n="video.scanBtn">
               Quét thư mục
             </button>
           </div>
 
           <div class="options-grid">
             <label class="field">
-              <span class="field-label">Cấu hình đích</span>
+              <span class="field-label" data-i18n="video.profileLabel">Cấu hình đích</span>
               <select id="profileSelect" class="select-input">
-                <option value="x20_native">Chuẩn màn hình Yophoon X20 (800×480 - Khuyên dùng)</option>
-                <option value="x20_720p">HD 720p (1280×720)</option>
+                <option value="x20_native" data-i18n="video.profileNative">Chuẩn màn hình Yophoon X20 (800×480 - Khuyên dùng)</option>
+                <option value="x20_720p" data-i18n="video.profile720p">HD 720p (1280×720)</option>
               </select>
             </label>
 
             <label class="field">
-              <span class="field-label">Nơi lưu file sau chuyển đổi</span>
+              <span class="field-label" data-i18n="video.outputModeLabel">Nơi lưu file sau chuyển đổi</span>
               <select id="outputModeSelect" class="select-input">
-                <option value="subfolder">Thư mục con "converted_x20" (An toàn, giữ file gốc)</option>
-                <option value="alongside">Cùng thư mục gốc (thêm đuôi _x20.mp4)</option>
-                <option value="replace">Thay thế file gốc (xóa file cũ sau khi xong)</option>
+                <option value="subfolder" data-i18n="video.outputSubfolder">Thư mục con "converted_x20" (An toàn, giữ file gốc)</option>
+                <option value="alongside" data-i18n="video.outputAlongside">Cùng thư mục gốc (thêm đuôi _x20.mp4)</option>
+                <option value="replace" data-i18n="video.outputReplace">Thay thế file gốc (xóa file cũ sau khi xong)</option>
               </select>
             </label>
           </div>
@@ -83,15 +89,15 @@
           <div class="checkbox-row">
             <label class="checkbox-item">
               <input id="includeSubfolders" type="checkbox" />
-              <span>Quét cả thư mục con</span>
+              <span data-i18n="video.includeSubfolders">Quét cả thư mục con</span>
             </label>
             <label class="checkbox-item">
               <input id="normalizeNames" type="checkbox" checked />
-              <span>Đổi tên file sang không dấu (tránh lỗi tiếng Việt trên X20)</span>
+              <span data-i18n="video.normalizeNames">Đổi tên file sang không dấu (tránh lỗi tiếng Việt trên X20)</span>
             </label>
             <label class="checkbox-item">
               <input id="strictAsciiNames" type="checkbox" />
-              <span>Coi tên file có dấu / ký tự lạ là không phù hợp</span>
+              <span data-i18n="video.strictAsciiNames">Coi tên file có dấu / ký tự lạ là không phù hợp</span>
             </label>
           </div>
         </form>
@@ -104,17 +110,17 @@
       <section id="progressCard" class="card progress-card hidden">
         <div class="card-header">
           <div>
-            <h2>Tiến trình chuyển đổi</h2>
-            <p id="jobSummaryText" class="hint-text">Đang chuẩn bị...</p>
+            <h2 data-i18n="video.progressTitle">Tiến trình chuyển đổi</h2>
+            <p id="jobSummaryText" class="hint-text" data-i18n="common.preparing">Đang chuẩn bị...</p>
           </div>
           <div class="header-actions">
-            <button type="button" id="openOutputFolderBtn" class="btn btn-secondary hidden">
+            <button type="button" id="openOutputFolderBtn" class="btn btn-secondary hidden" data-i18n="common.openResultFolder">
               Mở thư mục kết quả
             </button>
-            <button type="button" id="rescanAfterJobBtn" class="btn btn-secondary hidden">
+            <button type="button" id="rescanAfterJobBtn" class="btn btn-secondary hidden" data-i18n="video.rescanBtn">
               Quét lại thư mục
             </button>
-            <button type="button" id="cancelJobBtn" class="btn btn-danger">
+            <button type="button" id="cancelJobBtn" class="btn btn-danger" data-i18n="video.cancelJobBtn">
               Hủy chuyển đổi
             </button>
           </div>
@@ -134,19 +140,19 @@
       <section id="resultsSection" class="results-section hidden">
         <div class="kpi-grid">
           <div class="kpi-card">
-            <span class="kpi-label">Tổng số video</span>
+            <span class="kpi-label" data-i18n="video.kpiTotal">Tổng số video</span>
             <strong id="kpiTotal" class="kpi-value">0</strong>
           </div>
           <div class="kpi-card kpi-ok">
-            <span class="kpi-label">Phù hợp Yophoon X20</span>
+            <span class="kpi-label" data-i18n="video.kpiCompatible">Phù hợp Yophoon X20</span>
             <strong id="kpiCompatible" class="kpi-value">0</strong>
           </div>
           <div class="kpi-card kpi-warn">
-            <span class="kpi-label">Không phù hợp</span>
+            <span class="kpi-label" data-i18n="video.kpiIncompatible">Không phù hợp</span>
             <strong id="kpiIncompatible" class="kpi-value">0</strong>
           </div>
           <div class="kpi-card kpi-err">
-            <span class="kpi-label">Lỗi đọc file</span>
+            <span class="kpi-label" data-i18n="video.kpiErrors">Lỗi đọc file</span>
             <strong id="kpiErrors" class="kpi-value">0</strong>
           </div>
         </div>
@@ -154,13 +160,13 @@
         <div class="card">
           <div class="card-header results-header">
             <div class="filter-tabs" role="tablist">
-              <button type="button" class="tab-btn active" data-filter="all">Tất cả</button>
-              <button type="button" class="tab-btn" data-filter="incompatible">Không phù hợp</button>
-              <button type="button" class="tab-btn" data-filter="compatible">Phù hợp</button>
+              <button type="button" class="tab-btn active" data-filter="all" data-i18n="video.filterAll">Tất cả</button>
+              <button type="button" class="tab-btn" data-filter="incompatible" data-i18n="video.filterIncompatible">Không phù hợp</button>
+              <button type="button" class="tab-btn" data-filter="compatible" data-i18n="video.filterCompatible">Phù hợp</button>
             </div>
 
             <button type="button" id="reopenConfirmBtn" class="btn btn-warning hidden">
-              Mở hộp thoại chuyển đổi (<span id="reopenCount">0</span>)
+              <span data-i18n="video.reopenModalPrefix">Mở hộp thoại chuyển đổi</span> (<span id="reopenCount">0</span>)
             </button>
           </div>
 
@@ -168,10 +174,10 @@
             <table class="files-table">
               <thead>
                 <tr>
-                  <th>Tên file</th>
-                  <th>Dung lượng</th>
-                  <th>Thông số media</th>
-                  <th>Trạng thái & Lý do</th>
+                  <th data-i18n="video.colFileName">Tên file</th>
+                  <th data-i18n="video.colSize">Dung lượng</th>
+                  <th data-i18n="video.colMedia">Thông số media</th>
+                  <th data-i18n="video.colStatus">Trạng thái & Lý do</th>
                 </tr>
               </thead>
               <tbody id="filesTableBody"></tbody>
@@ -186,10 +192,10 @@
         <section class="card control-card">
           <div class="card-header">
             <div>
-              <h2>1. Chọn thư mục gốc chứa Manga / Ảnh</h2>
-              <p class="hint-text">Ví dụ chọn cả thư mục <code>I:\IMG\manga</code> — tự động phát hiện mọi thư mục truyện bên trong để đổi 1 → 01, 2 → 02</p>
+              <h2 data-i18n="manga.step1Title">1. Chọn thư mục gốc chứa Manga / Ảnh</h2>
+              <p class="hint-text" data-i18n-html="manga.step1Hint">Ví dụ chọn cả thư mục <code>I:\IMG\manga</code> — tự động phát hiện mọi thư mục truyện bên trong để đổi 1 → 01, 2 → 02</p>
             </div>
-            <span class="status-pill status-info">Sửa lỗi sắp xếp 1 → 10 → 2 trên Yophoon</span>
+            <span class="status-pill status-info" data-i18n="manga.badge">Sửa lỗi sắp xếp 1 → 10 → 2 trên Yophoon</span>
           </div>
 
           <form id="mangaScanForm" class="scan-form">
@@ -198,27 +204,28 @@
                 id="mangaFolderInput"
                 type="text"
                 class="text-input"
+                data-i18n-placeholder="manga.folderPlaceholder"
                 placeholder="Ví dụ: I:\IMG\manga"
                 autocomplete="off"
                 required
               />
-              <button type="button" id="mangaBrowseBtn" class="btn btn-secondary">
+              <button type="button" id="mangaBrowseBtn" class="btn btn-secondary" data-i18n="common.browseFolder">
                 Chọn thư mục...
               </button>
-              <button type="submit" id="mangaScanBtn" class="btn btn-primary">
+              <button type="submit" id="mangaScanBtn" class="btn btn-primary" data-i18n="manga.scanBtn">
                 Quét toàn bộ truyện
               </button>
             </div>
 
             <div class="options-grid">
               <label class="field">
-                <span class="field-label">Kiểu đệm số (Zero-padding)</span>
+                <span class="field-label" data-i18n="manga.padModeLabel">Kiểu đệm số (Zero-padding)</span>
                 <select id="mangaPadMode" class="select-input">
-                  <option value="auto">Tự động theo số lớn nhất từng thư mục (tối đa đến 5 số: 00001..10000+)</option>
-                  <option value="fixed_2">Cố định tối thiểu 2 chữ số (1 → 01, 2 → 02...)</option>
-                  <option value="fixed_3">Cố định tối thiểu 3 chữ số (1 → 001, 10 → 010...)</option>
-                  <option value="fixed_4">Cố định tối thiểu 4 chữ số (1 → 0001, 10 → 0010...)</option>
-                  <option value="fixed_5">Cố định tối thiểu 5 chữ số — tới 10000 (1 → 00001, 10 → 00010...)</option>
+                  <option value="auto" data-i18n="manga.padAuto">Tự động theo số lớn nhất từng thư mục (tối đa đến 5 số: 00001..10000+)</option>
+                  <option value="fixed_2" data-i18n="manga.pad2">Cố định tối thiểu 2 chữ số (1 → 01, 2 → 02...)</option>
+                  <option value="fixed_3" data-i18n="manga.pad3">Cố định tối thiểu 3 chữ số (1 → 001, 10 → 010...)</option>
+                  <option value="fixed_4" data-i18n="manga.pad4">Cố định tối thiểu 4 chữ số (1 → 0001, 10 → 0010...)</option>
+                  <option value="fixed_5" data-i18n="manga.pad5">Cố định tối thiểu 5 chữ số — tới 10000 (1 → 00001, 10 → 00010...)</option>
                 </select>
               </label>
             </div>
@@ -226,15 +233,15 @@
             <div class="checkbox-row">
               <label class="checkbox-item">
                 <input id="mangaIncludeSubfolders" type="checkbox" checked />
-                <span>Quét tất cả thư mục truyện & thư mục chương con bên trong</span>
+                <span data-i18n="manga.includeSubfolders">Quét tất cả thư mục truyện & thư mục chương con bên trong</span>
               </label>
               <label class="checkbox-item">
                 <input id="mangaRenameFolders" type="checkbox" checked />
-                <span>Đổi tên cả thư mục con có số (vd: Chap 1 → Chap 01)</span>
+                <span data-i18n="manga.renameFolders">Đổi tên cả thư mục con có số (vd: Chap 1 → Chap 01)</span>
               </label>
               <label class="checkbox-item">
                 <input id="mangaNormalizeNames" type="checkbox" />
-                <span>Đổi tên sang không dấu tiếng Việt (ASCII)</span>
+                <span data-i18n="manga.normalizeNames">Đổi tên sang không dấu tiếng Việt (ASCII)</span>
               </label>
             </div>
           </form>
@@ -245,23 +252,23 @@
         <section id="mangaResultsSection" class="results-section hidden">
           <div class="kpi-grid">
             <div class="kpi-card">
-              <span class="kpi-label">Thư mục có ảnh</span>
+              <span class="kpi-label" data-i18n="manga.kpiFolders">Thư mục có ảnh</span>
               <strong id="mangaKpiFolders" class="kpi-value">0</strong>
             </div>
             <div class="kpi-card">
-              <span class="kpi-label">Tổng số ảnh</span>
+              <span class="kpi-label" data-i18n="manga.kpiImages">Tổng số ảnh</span>
               <strong id="mangaKpiImages" class="kpi-value">0</strong>
             </div>
             <div class="kpi-card kpi-warn">
-              <span class="kpi-label">Ảnh cần đổi tên</span>
+              <span class="kpi-label" data-i18n="manga.kpiRenameFiles">Ảnh cần đổi tên</span>
               <strong id="mangaKpiRenameFiles" class="kpi-value">0</strong>
             </div>
             <div class="kpi-card kpi-warn">
-              <span class="kpi-label">Thư mục con cần đổi</span>
+              <span class="kpi-label" data-i18n="manga.kpiRenameSubfolders">Thư mục con cần đổi</span>
               <strong id="mangaKpiRenameSubfolders" class="kpi-value">0</strong>
             </div>
             <div class="kpi-card kpi-err">
-              <span class="kpi-label">Trùng tên (bỏ qua)</span>
+              <span class="kpi-label" data-i18n="manga.kpiConflicts">Trùng tên (bỏ qua)</span>
               <strong id="mangaKpiConflicts" class="kpi-value">0</strong>
             </div>
           </div>
@@ -269,23 +276,23 @@
           <div class="card">
             <div class="card-header results-header">
               <div class="filter-tabs" role="tablist">
-                <button type="button" class="tab-btn manga-tab-btn active" data-manga-filter="all">Tất cả thư mục</button>
-                <button type="button" class="tab-btn manga-tab-btn" data-manga-filter="needs_rename">Cần đổi tên</button>
-                <button type="button" class="tab-btn manga-tab-btn" data-manga-filter="clean">Đã đúng thứ tự</button>
+                <button type="button" class="tab-btn manga-tab-btn active" data-manga-filter="all" data-i18n="manga.filterAll">Tất cả thư mục</button>
+                <button type="button" class="tab-btn manga-tab-btn" data-manga-filter="needs_rename" data-i18n="manga.filterNeedsRename">Cần đổi tên</button>
+                <button type="button" class="tab-btn manga-tab-btn" data-manga-filter="clean" data-i18n="manga.filterClean">Đã đúng thứ tự</button>
               </div>
 
               <div class="header-actions">
-                <button type="button" id="mangaOpenFolderBtn" class="btn btn-secondary">
+                <button type="button" id="mangaOpenFolderBtn" class="btn btn-secondary" data-i18n="common.openFolder">
                   Mở thư mục
                 </button>
                 <button type="button" id="reopenMangaModalBtn" class="btn btn-warning hidden">
-                  Xác nhận đổi tên (<span id="reopenMangaCount">0</span>)
+                  <span data-i18n="manga.reopenModalPrefix">Xác nhận đổi tên</span> (<span id="reopenMangaCount">0</span>)
                 </button>
               </div>
             </div>
 
             <div id="mangaSubfoldersCard" class="subfolder-rename-box hidden">
-              <div class="file-name">Thư mục con có số thứ tự sẽ được đổi tên:</div>
+              <div class="file-name" data-i18n="manga.subfoldersBoxTitle">Thư mục con có số thứ tự sẽ được đổi tên:</div>
               <div id="mangaSubfoldersList" class="reason-list"></div>
             </div>
 
@@ -299,10 +306,10 @@
         <section class="card control-card">
           <div class="card-header">
             <div>
-              <h2>1. Chọn file PDF hoặc thư mục chứa nhiều file PDF</h2>
-              <p class="hint-text">Tự động tách từng trang PDF thành danh sách ảnh đánh số đúng thứ tự (<code>01.jpg, 02.jpg...</code> hoặc <code>00001..10000</code>)</p>
+              <h2 data-i18n="pdf.step1Title">1. Chọn file PDF hoặc thư mục chứa nhiều file PDF</h2>
+              <p class="hint-text" data-i18n-html="pdf.step1Hint">Tự động tách từng trang PDF thành danh sách ảnh đánh số đúng thứ tự (<code>01.jpg, 02.jpg...</code> hoặc <code>00001..10000</code>)</p>
             </div>
-            <span class="status-pill status-info">Xuất ảnh chuẩn thứ tự cho Yophoon</span>
+            <span class="status-pill status-info" data-i18n="pdf.badge">Xuất ảnh chuẩn thứ tự cho Yophoon</span>
           </div>
 
           <form id="pdfScanForm" class="scan-form">
@@ -311,54 +318,55 @@
                 id="pdfPathInput"
                 type="text"
                 class="text-input"
+                data-i18n-placeholder="pdf.pathPlaceholder"
                 placeholder="Ví dụ: I:\PDF\manga hoặc I:\PDF\Tap_1.pdf"
                 autocomplete="off"
                 required
               />
-              <button type="button" id="pdfBrowseBtn" class="btn btn-secondary">
+              <button type="button" id="pdfBrowseBtn" class="btn btn-secondary" data-i18n="pdf.browseBtn">
                 Chọn thư mục / PDF...
               </button>
-              <button type="submit" id="pdfScanBtn" class="btn btn-primary">
+              <button type="submit" id="pdfScanBtn" class="btn btn-primary" data-i18n="pdf.scanBtn">
                 Quét file PDF
               </button>
             </div>
 
             <div class="options-grid">
               <label class="field">
-                <span class="field-label">Kiểu đánh số thứ tự ảnh</span>
+                <span class="field-label" data-i18n="pdf.padModeLabel">Kiểu đánh số thứ tự ảnh</span>
                 <select id="pdfPadMode" class="select-input">
-                  <option value="auto">Tự động theo số trang của từng PDF (01..99, 001..999, đến 00001..10000+)</option>
-                  <option value="fixed_2">Cố định tối thiểu 2 chữ số (01, 02...)</option>
-                  <option value="fixed_3">Cố định tối thiểu 3 chữ số (001, 002...)</option>
-                  <option value="fixed_4">Cố định tối thiểu 4 chữ số (0001, 0002...)</option>
-                  <option value="fixed_5">Cố định tối thiểu 5 chữ số — tới 10000 (00001, 00002...)</option>
+                  <option value="auto" data-i18n="pdf.padAuto">Tự động theo số trang của từng PDF (01..99, 001..999, đến 00001..10000+)</option>
+                  <option value="fixed_2" data-i18n="pdf.pad2">Cố định tối thiểu 2 chữ số (01, 02...)</option>
+                  <option value="fixed_3" data-i18n="pdf.pad3">Cố định tối thiểu 3 chữ số (001, 002...)</option>
+                  <option value="fixed_4" data-i18n="pdf.pad4">Cố định tối thiểu 4 chữ số (0001, 0002...)</option>
+                  <option value="fixed_5" data-i18n="pdf.pad5">Cố định tối thiểu 5 chữ số — tới 10000 (00001, 00002...)</option>
                 </select>
               </label>
 
               <label class="field">
-                <span class="field-label">Định dạng ảnh đầu ra</span>
+                <span class="field-label" data-i18n="pdf.formatLabel">Định dạng ảnh đầu ra</span>
                 <select id="pdfImageFormat" class="select-input">
-                  <option value="jpg">JPG (Nhẹ, đọc nhanh trên Yophoon - Khuyên dùng)</option>
-                  <option value="png">PNG (Nét tuyệt đối cho chữ nhỏ)</option>
+                  <option value="jpg" data-i18n="pdf.formatJpg">JPG (Nhẹ, đọc nhanh trên Yophoon - Khuyên dùng)</option>
+                  <option value="png" data-i18n="pdf.formatPng">PNG (Nét tuyệt đối cho chữ nhỏ)</option>
                 </select>
               </label>
 
               <label class="field">
-                <span class="field-label">Độ phân giải xuất ảnh (DPI)</span>
+                <span class="field-label" data-i18n="pdf.dpiLabel">Độ phân giải xuất ảnh (DPI)</span>
                 <select id="pdfDpi" class="select-input">
-                  <option value="150">150 DPI (Cân bằng nét & nhẹ - Khuyên dùng)</option>
-                  <option value="200">200 DPI (Nét cao cho truyện nhiều chữ)</option>
-                  <option value="100">100 DPI (Siêu nhẹ, tiết kiệm bộ nhớ)</option>
-                  <option value="300">300 DPI (Siêu nét, dung lượng lớn)</option>
+                  <option value="150" data-i18n="pdf.dpi150">150 DPI (Cân bằng nét & nhẹ - Khuyên dùng)</option>
+                  <option value="200" data-i18n="pdf.dpi200">200 DPI (Nét cao cho truyện nhiều chữ)</option>
+                  <option value="100" data-i18n="pdf.dpi100">100 DPI (Siêu nhẹ, tiết kiệm bộ nhớ)</option>
+                  <option value="300" data-i18n="pdf.dpi300">300 DPI (Siêu nét, dung lượng lớn)</option>
                 </select>
               </label>
 
               <label class="field">
-                <span class="field-label">Vị trí lưu thư mục ảnh</span>
+                <span class="field-label" data-i18n="pdf.outputModeLabel">Vị trí lưu thư mục ảnh</span>
                 <select id="pdfOutputMode" class="select-input">
-                  <option value="alongside">Tạo thư mục tên truyện ngay cạnh file PDF (Khuyên dùng)</option>
-                  <option value="subfolder">Gom vào thư mục con "pdf_images"</option>
-                  <option value="custom">Lưu vào thư mục tùy chọn bên dưới</option>
+                  <option value="alongside" data-i18n="pdf.outputAlongside">Tạo thư mục tên truyện ngay cạnh file PDF (Khuyên dùng)</option>
+                  <option value="subfolder" data-i18n="pdf.outputSubfolder">Gom vào thư mục con "pdf_images"</option>
+                  <option value="custom" data-i18n="pdf.outputCustom">Lưu vào thư mục tùy chọn bên dưới</option>
                 </select>
               </label>
             </div>
@@ -368,10 +376,11 @@
                 id="pdfCustomOutputInput"
                 type="text"
                 class="text-input"
+                data-i18n-placeholder="pdf.customOutputPlaceholder"
                 placeholder="Chọn thư mục đích để chứa ảnh xuất ra (vd: I:\IMG\manga)"
                 autocomplete="off"
               />
-              <button type="button" id="pdfCustomBrowseBtn" class="btn btn-secondary">
+              <button type="button" id="pdfCustomBrowseBtn" class="btn btn-secondary" data-i18n="pdf.customBrowseBtn">
                 Chọn thư mục đích...
               </button>
             </div>
@@ -379,11 +388,11 @@
             <div class="checkbox-row">
               <label class="checkbox-item">
                 <input id="pdfIncludeSubfolders" type="checkbox" checked />
-                <span>Quét cả thư mục con (khi chọn thư mục)</span>
+                <span data-i18n="pdf.includeSubfolders">Quét cả thư mục con (khi chọn thư mục)</span>
               </label>
               <label class="checkbox-item">
                 <input id="pdfNormalizeNames" type="checkbox" checked />
-                <span>Chuẩn hóa tên thư mục truyện không dấu & đệm số (vd: Tap 1 → Tap_01)</span>
+                <span data-i18n="pdf.normalizeNames">Chuẩn hóa tên thư mục truyện không dấu & đệm số (vd: Tap 1 → Tap_01)</span>
               </label>
             </div>
           </form>
@@ -395,14 +404,14 @@
         <section id="pdfProgressCard" class="card progress-card hidden">
           <div class="card-header">
             <div>
-              <h2>Tiến trình xuất ảnh từ PDF</h2>
-              <p id="pdfJobSummaryText" class="hint-text">Đang chuẩn bị...</p>
+              <h2 data-i18n="pdf.progressTitle">Tiến trình xuất ảnh từ PDF</h2>
+              <p id="pdfJobSummaryText" class="hint-text" data-i18n="common.preparing">Đang chuẩn bị...</p>
             </div>
             <div class="header-actions">
-              <button type="button" id="pdfOpenOutputFolderBtn" class="btn btn-secondary hidden">
+              <button type="button" id="pdfOpenOutputFolderBtn" class="btn btn-secondary hidden" data-i18n="common.openResultFolder">
                 Mở thư mục kết quả
               </button>
-              <button type="button" id="pdfCancelJobBtn" class="btn btn-danger">
+              <button type="button" id="pdfCancelJobBtn" class="btn btn-danger" data-i18n="pdf.cancelJobBtn">
                 Hủy xuất ảnh
               </button>
             </div>
@@ -421,28 +430,28 @@
         <section id="pdfResultsSection" class="results-section hidden">
           <div class="kpi-grid">
             <div class="kpi-card">
-              <span class="kpi-label">Tổng số PDF</span>
+              <span class="kpi-label" data-i18n="pdf.kpiTotal">Tổng số PDF</span>
               <strong id="pdfKpiTotal" class="kpi-value">0</strong>
             </div>
             <div class="kpi-card kpi-ok">
-              <span class="kpi-label">Sẵn sàng xuất ảnh</span>
+              <span class="kpi-label" data-i18n="pdf.kpiReady">Sẵn sàng xuất ảnh</span>
               <strong id="pdfKpiReady" class="kpi-value">0</strong>
             </div>
             <div class="kpi-card">
-              <span class="kpi-label">Tổng số trang ảnh</span>
+              <span class="kpi-label" data-i18n="pdf.kpiPages">Tổng số trang ảnh</span>
               <strong id="pdfKpiPages" class="kpi-value">0</strong>
             </div>
             <div class="kpi-card kpi-err">
-              <span class="kpi-label">PDF lỗi / có mật khẩu</span>
+              <span class="kpi-label" data-i18n="pdf.kpiErrors">PDF lỗi / có mật khẩu</span>
               <strong id="pdfKpiErrors" class="kpi-value">0</strong>
             </div>
           </div>
 
           <div class="card">
             <div class="card-header results-header">
-              <h3>Danh sách file PDF đã quét</h3>
+              <h3 data-i18n="pdf.listTitle">Danh sách file PDF đã quét</h3>
               <button type="button" id="reopenPdfModalBtn" class="btn btn-warning hidden">
-                Mở hộp thoại xuất ảnh (<span id="reopenPdfCount">0</span>)
+                <span data-i18n="pdf.reopenModalPrefix">Mở hộp thoại xuất ảnh</span> (<span id="reopenPdfCount">0</span>)
               </button>
             </div>
 
@@ -450,10 +459,10 @@
               <table class="files-table">
                 <thead>
                   <tr>
-                    <th>File PDF</th>
-                    <th>Số trang & Dung lượng</th>
-                    <th>Thư mục ảnh đích & Tên file</th>
-                    <th>Trạng thái</th>
+                    <th data-i18n="pdf.colPdf">File PDF</th>
+                    <th data-i18n="pdf.colPagesSize">Số trang & Dung lượng</th>
+                    <th data-i18n="pdf.colOutput">Thư mục ảnh đích & Tên file</th>
+                    <th data-i18n="pdf.colStatus">Trạng thái</th>
                   </tr>
                 </thead>
                 <tbody id="pdfTableBody"></tbody>
@@ -470,17 +479,17 @@
     <div class="modal-dialog modal-lg">
       <div class="modal-header">
         <div>
-          <h3 id="pdfConfirmModalTitle">Xác nhận chuyển PDF sang danh sách ảnh theo thứ tự</h3>
+          <h3 id="pdfConfirmModalTitle" data-i18n="pdf.modalTitleDefault">Xác nhận chuyển PDF sang danh sách ảnh theo thứ tự</h3>
           <p id="pdfConfirmModalSubtitle" class="hint-text"></p>
         </div>
-        <button type="button" id="closePdfModalX" class="icon-close" aria-label="Đóng">&times;</button>
+        <button type="button" id="closePdfModalX" class="icon-close" data-i18n-aria-label="common.close" aria-label="Đóng">&times;</button>
       </div>
 
       <div class="modal-body">
         <div class="modal-toolbar">
           <label class="checkbox-item">
             <input id="selectAllPdfTargets" type="checkbox" checked />
-            <span>Chọn tất cả (<span id="pdfSelectedCountLabel">0</span>/<span id="pdfTotalTargetLabel">0</span> file PDF)</span>
+            <span><span data-i18n="common.selectAll">Chọn tất cả</span> (<span id="pdfSelectedCountLabel">0</span>/<span id="pdfTotalTargetLabel">0</span> <span data-i18n="pdf.filesUnit">file PDF</span>)</span>
           </label>
           <span id="pdfModalSummaryPill" class="mono-pill"></span>
         </div>
@@ -489,8 +498,8 @@
       </div>
 
       <div class="modal-footer">
-        <button type="button" id="cancelPdfModalBtn" class="btn btn-secondary">Đóng</button>
-        <button type="button" id="confirmPdfConvertBtn" class="btn btn-primary">
+        <button type="button" id="cancelPdfModalBtn" class="btn btn-secondary" data-i18n="common.close">Đóng</button>
+        <button type="button" id="confirmPdfConvertBtn" class="btn btn-primary" data-i18n="pdf.confirmBtnDefault">
           Xác nhận chuyển sang ảnh
         </button>
       </div>
@@ -502,17 +511,17 @@
     <div class="modal-dialog modal-lg">
       <div class="modal-header">
         <div>
-          <h3 id="mangaConfirmModalTitle">Phát hiện các truyện / thư mục ảnh cần đổi tên</h3>
+          <h3 id="mangaConfirmModalTitle" data-i18n="manga.modalTitleDefault">Phát hiện các truyện / thư mục ảnh cần đổi tên</h3>
           <p id="mangaConfirmModalSubtitle" class="hint-text"></p>
         </div>
-        <button type="button" id="closeMangaModalX" class="icon-close" aria-label="Đóng">&times;</button>
+        <button type="button" id="closeMangaModalX" class="icon-close" data-i18n-aria-label="common.close" aria-label="Đóng">&times;</button>
       </div>
 
       <div class="modal-body">
         <div class="modal-toolbar">
           <label class="checkbox-item">
             <input id="selectAllMangaTargets" type="checkbox" checked />
-            <span>Chọn tất cả (<span id="mangaSelectedCountLabel">0</span>/<span id="mangaTotalTargetLabel">0</span> mục)</span>
+            <span><span data-i18n="common.selectAll">Chọn tất cả</span> (<span id="mangaSelectedCountLabel">0</span>/<span id="mangaTotalTargetLabel">0</span> <span data-i18n="manga.itemsUnit">mục</span>)</span>
           </label>
           <span id="mangaModalSummaryPill" class="mono-pill"></span>
         </div>
@@ -521,8 +530,8 @@
       </div>
 
       <div class="modal-footer">
-        <button type="button" id="cancelMangaModalBtn" class="btn btn-secondary">Đóng</button>
-        <button type="button" id="confirmMangaRenameBtn" class="btn btn-primary">
+        <button type="button" id="cancelMangaModalBtn" class="btn btn-secondary" data-i18n="common.close">Đóng</button>
+        <button type="button" id="confirmMangaRenameBtn" class="btn btn-primary" data-i18n="manga.confirmAllBtn">
           Xác nhận đổi tên tất cả
         </button>
       </div>
@@ -534,21 +543,21 @@
     <div class="modal-dialog modal-lg">
       <div class="modal-header">
         <div>
-          <h3 id="confirmModalTitle">Phát hiện file không phù hợp với Yophoon X20</h3>
+          <h3 id="confirmModalTitle" data-i18n="video.modalTitleDefault">Phát hiện file không phù hợp với Yophoon X20</h3>
           <p id="confirmModalSubtitle" class="hint-text"></p>
         </div>
-        <button type="button" id="closeConfirmModalX" class="icon-close" aria-label="Đóng">&times;</button>
+        <button type="button" id="closeConfirmModalX" class="icon-close" data-i18n-aria-label="common.close" aria-label="Đóng">&times;</button>
       </div>
 
       <div class="modal-body">
-        <div id="replaceWarningBox" class="warning-box hidden">
+        <div id="replaceWarningBox" class="warning-box hidden" data-i18n-html="video.replaceWarning">
           Lưu ý: Bạn đang chọn chế độ <strong>Thay thế file gốc</strong>. File cũ sẽ bị xóa sau khi file mới được chuyển đổi và kiểm tra đạt chuẩn thành công.
         </div>
 
         <div class="modal-toolbar">
           <label class="checkbox-item">
             <input id="selectAllIncompatible" type="checkbox" checked />
-            <span>Chọn tất cả (<span id="selectedCountLabel">0</span>/<span id="totalIncompatibleLabel">0</span> file)</span>
+            <span><span data-i18n="common.selectAll">Chọn tất cả</span> (<span id="selectedCountLabel">0</span>/<span id="totalIncompatibleLabel">0</span> <span data-i18n="video.filesUnit">file</span>)</span>
           </label>
           <span id="targetSpecSummary" class="mono-pill"></span>
         </div>
@@ -557,10 +566,10 @@
       </div>
 
       <div class="modal-footer">
-        <button type="button" id="cancelConfirmModalBtn" class="btn btn-secondary">
+        <button type="button" id="cancelConfirmModalBtn" class="btn btn-secondary" data-i18n="common.close">
           Đóng
         </button>
-        <button type="button" id="confirmConvertBtn" class="btn btn-primary">
+        <button type="button" id="confirmConvertBtn" class="btn btn-primary" data-i18n="video.confirmBtnDefault">
           Xác nhận chuyển đổi
         </button>
       </div>
@@ -572,32 +581,33 @@
     <div class="modal-dialog">
       <div class="modal-header">
         <div>
-          <h3 id="folderModalTitle">Chọn thư mục trên máy tính</h3>
-          <p class="hint-text">Duyệt nhanh ổ đĩa hoặc thư mục cá nhân</p>
+          <h3 id="folderModalTitle" data-i18n="folderModal.title">Chọn thư mục trên máy tính</h3>
+          <p class="hint-text" data-i18n="folderModal.subtitle">Duyệt nhanh ổ đĩa hoặc thư mục cá nhân</p>
         </div>
-        <button type="button" id="closeFolderModalX" class="icon-close" aria-label="Đóng">&times;</button>
+        <button type="button" id="closeFolderModalX" class="icon-close" data-i18n-aria-label="common.close" aria-label="Đóng">&times;</button>
       </div>
 
       <div class="modal-body">
         <div id="quickLocationsBar" class="quick-locations"></div>
 
         <div class="browser-nav-bar">
-          <button type="button" id="browseUpBtn" class="btn btn-secondary btn-sm">Lên thư mục cha</button>
-          <div id="currentBrowsePath" class="current-path mono-text">Danh sách ổ đĩa</div>
+          <button type="button" id="browseUpBtn" class="btn btn-secondary btn-sm" data-i18n="folderModal.upBtn">Lên thư mục cha</button>
+          <div id="currentBrowsePath" class="current-path mono-text" data-i18n="folderModal.drivesList">Danh sách ổ đĩa</div>
         </div>
 
         <div id="folderEntriesList" class="folder-entries-list"></div>
       </div>
 
       <div class="modal-footer">
-        <button type="button" id="cancelFolderModalBtn" class="btn btn-secondary">Hủy</button>
-        <button type="button" id="chooseCurrentFolderBtn" class="btn btn-primary" disabled>
+        <button type="button" id="cancelFolderModalBtn" class="btn btn-secondary" data-i18n="common.cancel">Hủy</button>
+        <button type="button" id="chooseCurrentFolderBtn" class="btn btn-primary" disabled data-i18n="folderModal.chooseBtn">
           Chọn thư mục này
         </button>
       </div>
     </div>
   </div>
 
+  <script src="/i18n.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>
