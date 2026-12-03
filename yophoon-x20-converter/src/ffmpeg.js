@@ -119,26 +119,31 @@ export function analyzeCompatibility(filePath, probeData, options = {}) {
     reasons.push('Không tìm thấy luồng video hợp lệ trong file');
   }
 
-  if (ext !== '.mp4') {
-    reasons.push(`Định dạng tệp là ${ext || 'không rõ'} (cần .mp4)`);
-  } else if (formatNames.length > 0 && !formatNames.some((n) => n === 'mp4' || n === 'mov')) {
-    reasons.push(`Container thực tế là ${formatNames.join(', ')} (không chuẩn MP4)`);
+  const isAmv = profile.videoCodec === 'amv';
+  const extension = profile.extension || '.mp4';
+  if (ext !== extension) {
+    reasons.push(`Định dạng tệp là ${ext || 'không rõ'} (cần ${extension})`);
+  } else if (formatNames.length > 0 && !formatNames.some((n) => isAmv ? n === 'amv' || n === 'avi' : n === 'mp4' || n === 'mov')) {
+    reasons.push(`Container thực tế là ${formatNames.join(', ')} (không chuẩn ${isAmv ? 'AMV' : 'MP4'})`);
   }
 
   if (videoStream) {
-    if (videoCodec !== 'h264') {
-      reasons.push(`Video codec là ${videoCodec ? videoCodec.toUpperCase() : 'không rõ'} (cần H.264/AVC)`);
+    if (videoCodec !== (profile.videoCodec || 'h264')) {
+      reasons.push(`Video codec là ${videoCodec ? videoCodec.toUpperCase() : 'không rõ'} (cần ${isAmv ? 'AMV' : 'H.264/AVC'})`);
     }
     if (pixFmt && !ALLOWED_VIDEO_PIX_FMTS.has(pixFmt)) {
       reasons.push(`Hệ màu ${pixFmt} không hỗ trợ (cần yuv420p 8-bit)`);
     }
-    if (videoProfile && /10/i.test(videoProfile)) {
+    if (!isAmv && videoProfile && /10/i.test(videoProfile)) {
       reasons.push(`Profile ${videoProfile} là 10-bit (X20 chỉ đọc tốt 8-bit)`);
     }
     if (width <= 0 || height <= 0) {
       reasons.push('Không xác định được độ phân giải video');
     } else if (width > profile.maxWidth || height > profile.maxHeight) {
       reasons.push(`Độ phân giải ${width}×${height} vượt mức ${profile.maxWidth}×${profile.maxHeight}`);
+    }
+    if (isAmv && (width !== profile.maxWidth || height !== profile.maxHeight)) {
+      reasons.push(`AMV cần khung hình đúng ${profile.maxWidth}×${profile.maxHeight}`);
     }
     if (fps && fps > profile.maxFps + profile.fpsTolerance) {
       reasons.push(`Khung hình ${fps} fps vượt quá ${profile.maxFps} fps`);
@@ -149,12 +154,16 @@ export function analyzeCompatibility(filePath, probeData, options = {}) {
   }
 
   if (audioStream) {
-    if (!ALLOWED_AUDIO_CODECS.has(audioCodec)) {
-      reasons.push(`Âm thanh ${audioCodec ? audioCodec.toUpperCase() : 'không rõ'} không tương thích (cần AAC hoặc MP3)`);
+    if (isAmv ? audioCodec !== profile.audioCodec : !ALLOWED_AUDIO_CODECS.has(audioCodec)) {
+      reasons.push(`Âm thanh ${audioCodec ? audioCodec.toUpperCase() : 'không rõ'} không tương thích (cần ${isAmv ? 'ADPCM IMA AMV' : 'AAC hoặc MP3'})`);
     }
     if (audioChannels && audioChannels > 2) {
       reasons.push(`Âm thanh ${audioChannels} kênh (cần Stereo tối đa 2 kênh)`);
     }
+  }
+
+  if (isAmv && (!audioStream || audioChannels !== 1 || Number(audioStream.sample_rate) !== 22050)) {
+    reasons.push('AMV cần âm thanh mono 22050 Hz');
   }
 
   if (options.strictAsciiNames && hasUnsafeFilename(fileName)) {
@@ -190,6 +199,18 @@ export function analyzeCompatibility(filePath, probeData, options = {}) {
 export function buildFfmpegArgs(inputPath, outputPath, analysis, profileId) {
   const profile = getProfile(profileId);
   const meta = analysis?.metadata || {};
+
+  if (profile.videoCodec === 'amv') {
+    const args = ['-hide_banner', '-y', '-i', inputPath];
+    // AMV requires both streams, including for a silent source.
+    if (meta.hasAudio === false) args.push('-f', 'lavfi', '-i', 'anullsrc=r=22050:cl=mono');
+    args.push('-map', '0:v:0', '-map', meta.hasAudio === false ? '1:a:0' : '0:a:0',
+      '-vf', `scale=${profile.maxWidth}:${profile.maxHeight}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=${profile.maxWidth}:${profile.maxHeight}:(ow-iw)/2:(oh-ih)/2,setsar=1`,
+      '-c:v', 'amv', '-pix_fmt', 'yuvj420p', '-r', String(profile.maxFps), '-q:v', '5',
+      '-c:a', 'adpcm_ima_amv', '-ac', '1', '-ar', '22050', '-block_size', '1470',
+      '-shortest', '-f', 'amv', '-progress', 'pipe:1', '-nostats', outputPath);
+    return args;
+  }
 
   const scaleFilter = [
     `scale='min(${profile.maxWidth},iw)':'min(${profile.maxHeight},ih)':force_original_aspect_ratio=decrease`,
@@ -263,7 +284,8 @@ export async function convertVideo(inputPath, outputPath, analysis, options = {}
   const targetDir = path.dirname(outputPath);
   await fs.mkdir(targetDir, { recursive: true });
 
-  const tempName = `.tmp_${process.pid}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.mp4`;
+  const extension = getProfile(options.profileId).extension || '.mp4';
+  const tempName = `.tmp_${process.pid}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}${extension}`;
   const tempOutputPath = path.join(targetDir, tempName);
   const args = buildFfmpegArgs(inputPath, tempOutputPath, analysis, options.profileId);
   const durationSec = analysis?.metadata?.durationSec || 0;

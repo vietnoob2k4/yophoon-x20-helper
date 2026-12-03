@@ -21,6 +21,8 @@ export const COMIC_OUTPUT_MODES = {
 export const COMIC_OPTIMIZE_PRESETS = {
   X20_800: { id: 'x20_800', maxWidth: 800, maxHeight: 1200 },
   X20_480: { id: 'x20_480', maxWidth: 480, maxHeight: 800 },
+  K8_128: { id: 'k8_128', maxWidth: 128, maxHeight: 160 },
+  K8_256: { id: 'k8_256', maxWidth: 256, maxHeight: 320 },
   NONE: { id: 'none', maxWidth: null, maxHeight: null }
 };
 

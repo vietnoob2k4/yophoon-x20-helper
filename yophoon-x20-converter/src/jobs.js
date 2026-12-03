@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { OUTPUT_MODES, OUTPUT_SUBFOLDER, cleanPathInput } from './config.js';
+import { OUTPUT_MODES, getOutputSpec, cleanPathInput } from './config.js';
 import { analyzeCompatibility, convertVideo, probeFile } from './ffmpeg.js';
 import { resolveOutputPath } from './scanner.js';
 
@@ -34,7 +34,7 @@ class ConversionJobManager {
       const outputPath = resolveOutputPath(
         resolvedInput,
         resolvedFolder,
-        { outputMode, normalizeNames },
+        { outputMode, normalizeNames, profileId },
         usedPaths
       );
       return {
@@ -94,7 +94,7 @@ class ConversionJobManager {
       folderPath: job.folderPath,
       outputFolder:
         job.outputMode === OUTPUT_MODES.SUBFOLDER
-          ? path.join(job.folderPath, OUTPUT_SUBFOLDER)
+          ? path.join(job.folderPath, getOutputSpec(job.profileId).subfolder)
           : job.folderPath,
       profileId: job.profileId,
       outputMode: job.outputMode,

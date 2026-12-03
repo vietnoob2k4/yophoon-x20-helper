@@ -847,6 +847,38 @@
     }
   };
 
+  const DEVICE_TEXT = {
+    vi: {
+      'device.label': 'Chọn dòng máy', 'device.switchHint': 'Chọn máy để áp dụng cấu hình chuyển đổi tương ứng.',
+      'device.busy': 'Chờ thao tác hiện tại hoàn tất để đổi dòng máy.',
+      'device.k8Notice': 'Benjie K8: cấu hình AMV 15fps đang thử nghiệm. Hãy thử một video ngắn trên máy trước khi chuyển hàng loạt. PDF và Manga xuất thành ảnh để chép vào máy.',
+      'device.k8Native': 'Benjie K8 — AMV 160×128 (ngang, thử nghiệm)',
+      'device.k8Portrait': 'Benjie K8 — AMV 128×160 (dọc, thử nghiệm)',
+      'device.k8ComicBalanced': 'K8 dễ đọc (tối đa 256×320, JPEG 80%)',
+      'device.k8ComicNative': 'K8 ảnh nhỏ (tối đa 128×160, JPEG 80%)'
+    },
+    en: {
+      'device.label': 'Choose device', 'device.switchHint': 'Choose a player to apply its conversion settings.',
+      'device.busy': 'Wait for the current operation to finish before switching devices.',
+      'device.k8Notice': 'Benjie K8: experimental AMV 15fps presets. Test a short video on your player before batch conversion. PDF and Manga are exported as images to copy to the player.',
+      'device.k8Native': 'Benjie K8 — AMV 160×128 (landscape, experimental)',
+      'device.k8Portrait': 'Benjie K8 — AMV 128×160 (portrait, experimental)',
+      'device.k8ComicBalanced': 'K8 readable (max 256×320, JPEG 80%)',
+      'device.k8ComicNative': 'K8 compact (max 128×160, JPEG 80%)'
+    },
+    ru: {
+      'device.label': 'Выберите плеер', 'device.switchHint': 'Выберите плеер для настройки конвертации.',
+      'device.busy': 'Дождитесь завершения текущей операции для смены плеера.',
+      'device.k8Notice': 'Benjie K8: экспериментальные профили AMV 15fps. Проверьте короткое видео на плеере перед массовой конвертацией. PDF и манга экспортируются в изображения.',
+      'device.k8Native': 'Benjie K8 — AMV 160×128 (горизонтально, экспериментальный)',
+      'device.k8Portrait': 'Benjie K8 — AMV 128×160 (вертикально, экспериментальный)',
+      'device.k8ComicBalanced': 'K8 читаемый (до 256×320, JPEG 80%)',
+      'device.k8ComicNative': 'K8 компактный (до 128×160, JPEG 80%)'
+    }
+  };
+  for (const lang of SUPPORTED_LANGS) Object.assign(TRANSLATIONS[lang], DEVICE_TEXT[lang]);
+  let currentDevice = 'x20';
+
   let currentLang = 'vi';
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
@@ -860,6 +892,13 @@
   function t(key, vars = {}) {
     const dict = TRANSLATIONS[currentLang] || TRANSLATIONS.vi;
     let template = dict[key] ?? TRANSLATIONS.vi[key] ?? key;
+    if (currentDevice === 'k8') {
+      if (key === 'comic.optimize800') template = dict['device.k8ComicBalanced'];
+      else if (key === 'comic.optimize480') template = dict['device.k8ComicNative'];
+      else template = template.replace(/Yophoon X20|Yophoon/g, 'Benjie K8').replace(/X20/g, 'K8');
+      if (key === 'tabs.video' || key === 'app.subtitle') template = template.replace(/MP4/g, 'AMV');
+      if (key.startsWith('video.output')) template = template.replace(/_x20/g, '_k8').replace(/\.mp4/g, '.amv');
+    }
     return template.replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? String(vars[k]) : `{${k}}`));
   }
 
@@ -902,6 +941,7 @@
   window.i18n = {
     t,
     getLang: () => currentLang,
+    setDevice: (device) => { currentDevice = device === 'k8' ? 'k8' : 'x20'; },
     setLanguage,
     applyDomTranslations
   };

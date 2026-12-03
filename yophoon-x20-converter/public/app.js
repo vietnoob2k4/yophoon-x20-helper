@@ -1,7 +1,8 @@
 const { t, setLanguage, applyDomTranslations } = window.i18n;
 
 const state = {
-  activeAppTab: 'video',
+  deviceId: 'x20',
+  pendingOperations: 0,
   healthData: null,
   lastJob: null,
   lastPdfJob: null,
@@ -221,6 +222,57 @@ const els = {
   chooseCurrentFolderBtn: document.getElementById('chooseCurrentFolderBtn')
 };
 
+function deviceIsBusy() {
+  return state.pendingOperations > 0 || [state.lastJob, state.lastPdfJob, state.lastComicJob]
+    .some((job) => job && ['running', 'cancelling'].includes(job.status));
+}
+
+function updateDeviceLock() {
+  const busy = deviceIsBusy();
+  document.querySelectorAll('[data-device]').forEach((button) => { button.disabled = busy; });
+  document.getElementById('deviceSwitchHint').textContent = t(busy ? 'device.busy' : 'device.switchHint');
+}
+
+function renderDevice() {
+  const k8 = state.deviceId === 'k8';
+  window.i18n.setDevice(state.deviceId);
+  applyDomTranslations();
+  document.getElementById('appHeading').textContent = `${k8 ? 'Benjie K8' : 'Yophoon X20'} Toolkit`;
+  document.querySelector('.brand-icon').textContent = k8 ? 'K8' : 'X20';
+  document.querySelectorAll('[data-device]').forEach((button) => {
+    const active = button.dataset.device === state.deviceId;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+  const selectedProfile = els.profileSelect.value;
+  const profiles = k8
+    ? [['k8_native', 'device.k8Native'], ['k8_portrait', 'device.k8Portrait']]
+    : [['x20_native', 'video.profileNative'], ['x20_720p', 'video.profile720p']];
+  els.profileSelect.replaceChildren(...profiles.map(([id, key]) => new Option(t(key), id)));
+  if (profiles.some(([id]) => id === selectedProfile)) els.profileSelect.value = selectedProfile;
+  const selectedOptimize = els.comicOptimizeMode.value;
+  const presets = k8
+    ? [['k8_256', 'device.k8ComicBalanced'], ['k8_128', 'device.k8ComicNative'], ['none', 'comic.optimizeNone']]
+    : [['x20_800', 'comic.optimize800'], ['x20_480', 'comic.optimize480'], ['none', 'comic.optimizeNone']];
+  els.comicOptimizeMode.replaceChildren(...presets.map(([id, key]) => new Option(t(key), id)));
+  if (presets.some(([id]) => id === selectedOptimize)) els.comicOptimizeMode.value = selectedOptimize;
+  document.getElementById('deviceNotice').classList.toggle('hidden', !k8);
+  renderHealthBadge();
+  updateDeviceLock();
+}
+
+function selectDevice(deviceId) {
+  if (!['x20', 'k8'].includes(deviceId) || deviceId === state.deviceId || deviceIsBusy()) return;
+  state.deviceId = deviceId;
+  try { localStorage.setItem('player-toolkit-device', deviceId); } catch { /* Storage can be disabled. */ }
+  // Invalidate old scans and confirmations so results cannot target the other player.
+  for (const key of ['scanResult', 'mangaScanResult', 'pdfScanResult', 'comicScanResult', 'lastJob', 'lastPdfJob', 'lastComicJob']) state[key] = null;
+  for (const key of ['selectedPaths', 'selectedMangaFolders', 'selectedMangaSubfolders', 'expandedMangaFolders', 'selectedPdfPaths', 'selectedComicPaths']) state[key].clear();
+  for (const key of ['activeJobId', 'activePdfJobId', 'activeComicJobId', 'activeJobOutputFolder', 'activePdfOutputFolder', 'activeComicOutputFolder']) state[key] = null;
+  for (const key of ['resultsSection', 'mangaResultsSection', 'pdfResultsSection', 'comicResultsSection', 'progressCard', 'pdfProgressCard', 'comicProgressCard', 'alertBanner', 'mangaAlertBanner', 'pdfAlertBanner', 'comicAlertBanner', 'confirmModal', 'mangaConfirmModal', 'pdfConfirmModal', 'comicConfirmModal', 'folderModal']) els[key].classList.add('hidden');
+  renderDevice();
+}
+
 function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -264,15 +316,19 @@ function hideBanner() {
 }
 
 async function apiJson(url, options = {}) {
-  const res = await fetch(url, {
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-    ...options
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.error || t('common.serverError', { status: res.status }));
+  const operation = options.method === 'POST' && !url.includes('open-folder');
+  if (operation) { state.pendingOperations += 1; updateDeviceLock(); }
+  try {
+    const res = await fetch(url, {
+      ...options,
+      headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || t('common.serverError', { status: res.status }));
+    return data;
+  } finally {
+    if (operation) { state.pendingOperations -= 1; updateDeviceLock(); }
   }
-  return data;
 }
 
 function renderHealthBadge() {
@@ -426,9 +482,11 @@ function getClientOutputPreview(file) {
         .replace(/^[_.-]+|[_.-]+$/g, '') || 'video'
     : stem;
 
-  if (mode === 'replace') return `${dirPart}${cleanStem}.mp4`;
-  if (mode === 'alongside') return `${dirPart}${cleanStem}_x20.mp4`;
-  return `converted_x20/${dirPart}${cleanStem}.mp4`;
+  const suffix = state.deviceId;
+  const ext = suffix === 'k8' ? 'amv' : 'mp4';
+  if (mode === 'replace') return `${dirPart}${cleanStem}.${ext}`;
+  if (mode === 'alongside') return `${dirPart}${cleanStem}_${suffix}.${ext}`;
+  return `converted_${suffix}/${dirPart}${cleanStem}.${ext}`;
 }
 
 function openConfirmModal() {
@@ -441,7 +499,7 @@ function openConfirmModal() {
   const profile = scan.profile;
   els.confirmModalTitle.textContent = t('video.modalTitleCount', { count: incompatible.length });
   els.confirmModalSubtitle.textContent = t('video.modalSubtitle', { folder: scan.folderPath });
-  els.targetSpecSummary.textContent = `MP4 • H.264 8-bit • ≤ ${profile.maxWidth}×${profile.maxHeight} • ≤ ${profile.maxFps}fps • AAC`;
+  els.targetSpecSummary.textContent = `${profile.deviceId === 'k8' ? 'AMV • ADPCM mono' : 'MP4 • H.264 8-bit • AAC'} • ≤ ${profile.maxWidth}×${profile.maxHeight} • ≤ ${profile.maxFps}fps`;
 
   const outputMode = els.outputModeSelect.value;
   els.replaceWarningBox.classList.toggle('hidden', outputMode !== 'replace');
@@ -540,6 +598,7 @@ async function runScan() {
 function renderJobState(job) {
   if (!job) return;
   state.lastJob = job;
+  updateDeviceLock();
   if (job.outputFolder) {
     state.activeJobOutputFolder = job.outputFolder;
   }
@@ -1431,6 +1490,7 @@ async function runPdfScan() {
 function renderPdfJobState(job) {
   if (!job) return;
   state.lastPdfJob = job;
+  updateDeviceLock();
   if (job.outputFolder) state.activePdfOutputFolder = job.outputFolder;
   els.pdfProgressCard.classList.remove('hidden');
 
@@ -1840,6 +1900,7 @@ async function runComicScan() {
 function renderComicJobState(job) {
   if (!job) return;
   state.lastComicJob = job;
+  updateDeviceLock();
   if (job.outputFolder) state.activeComicOutputFolder = job.outputFolder;
   els.comicProgressCard.classList.remove('hidden');
 
@@ -2349,6 +2410,7 @@ document.querySelectorAll('.lang-btn').forEach((btn) => {
 });
 
 window.addEventListener('x20-lang-changed', () => {
+  renderDevice();
   renderHealthBadge();
   if (state.scanResult) renderScanTable();
   if (state.lastJob) renderJobState(state.lastJob);
@@ -2363,5 +2425,11 @@ window.addEventListener('x20-lang-changed', () => {
   if (!els.comicConfirmModal.classList.contains('hidden')) updateComicModalSelectionUI();
 });
 
-applyDomTranslations();
+document.querySelectorAll('[data-device]').forEach((button) => {
+  button.addEventListener('click', () => selectDevice(button.dataset.device));
+});
+try {
+  if (localStorage.getItem('player-toolkit-device') === 'k8') state.deviceId = 'k8';
+} catch { /* Storage can be disabled. */ }
+renderDevice();
 loadHealth();

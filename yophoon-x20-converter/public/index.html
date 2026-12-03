@@ -7,12 +7,23 @@
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
+  <aside class="device-sidebar" aria-label="Thiết bị" data-i18n-aria-label="device.label">
+    <div class="sidebar-brand">PLAYER<span>TOOLKIT</span></div>
+    <p class="sidebar-label" data-i18n="device.label">Chọn dòng máy</p>
+    <button type="button" class="device-btn active" data-device="x20" aria-pressed="true">
+      <span class="device-icon" aria-hidden="true">X20</span><span>Yophoon X20<small>MP4 · H.264</small></span>
+    </button>
+    <button type="button" class="device-btn" data-device="k8" aria-pressed="false">
+      <span class="device-icon" aria-hidden="true">K8</span><span>Benjie K8<small>AMV · 160×128</small></span>
+    </button>
+    <p id="deviceSwitchHint" class="hint-text sidebar-hint" data-i18n="device.switchHint">Chọn máy để áp dụng cấu hình chuyển đổi tương ứng.</p>
+  </aside>
   <div class="app-shell">
     <header class="topbar">
       <div class="brand">
         <div class="brand-icon" aria-hidden="true">X20</div>
         <div>
-          <h1>Yophoon X20 Toolkit</h1>
+          <h1 id="appHeading">Yophoon X20 Toolkit</h1>
           <p class="subtitle" data-i18n="app.subtitle">Chuyển đổi video MP4, đánh số ảnh Manga (01..10000) & xuất PDF thành ảnh theo thứ tự</p>
         </div>
       </div>
@@ -43,6 +54,7 @@
     </nav>
 
     <main class="main-content">
+      <section id="deviceNotice" class="alert-banner hidden" role="status" data-i18n="device.k8Notice"></section>
       <div id="videoTabPanel" class="tab-panel">
       <!-- Scan Control Panel -->
       <section class="card control-card">

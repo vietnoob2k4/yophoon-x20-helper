@@ -7,6 +7,7 @@ import {
   VIDEO_EXTENSIONS,
   cleanPathInput,
   getProfile,
+  getOutputSpec,
   sanitizeFilenameStem
 } from './config.js';
 import { analyzeCompatibility, probeFile } from './ffmpeg.js';
@@ -15,6 +16,7 @@ import { analyzeCompatibility, probeFile } from './ffmpeg.js';
  * Resolve the target output path for an incompatible file based on user output options.
  */
 export function resolveOutputPath(filePath, rootFolder, options = {}, usedPaths = new Set()) {
+  const output = getOutputSpec(options.profileId);
   const mode = options.outputMode || OUTPUT_MODES.SUBFOLDER;
   const normalizeNames = options.normalizeNames !== false;
   const parsed = path.parse(filePath);
@@ -28,20 +30,20 @@ export function resolveOutputPath(filePath, rootFolder, options = {}, usedPaths 
     baseName = stem;
   } else if (mode === OUTPUT_MODES.ALONGSIDE) {
     targetDir = parsed.dir;
-    baseName = `${stem}_x20`;
+    baseName = `${stem}_${output.suffix}`;
   } else {
     const relDir = path.relative(rootFolder, parsed.dir);
-    targetDir = path.join(rootFolder, OUTPUT_SUBFOLDER, relDir);
+    targetDir = path.join(rootFolder, output.subfolder, relDir);
     baseName = stem;
   }
 
-  let candidate = path.join(targetDir, `${baseName}.mp4`);
+  let candidate = path.join(targetDir, `${baseName}${output.extension}`);
   let counter = 1;
   while (
     usedPaths.has(candidate.toLowerCase()) ||
     (mode === OUTPUT_MODES.ALONGSIDE && candidate.toLowerCase() === filePath.toLowerCase())
   ) {
-    candidate = path.join(targetDir, `${baseName}_${counter}.mp4`);
+    candidate = path.join(targetDir, `${baseName}_${counter}${output.extension}`);
     counter += 1;
   }
 
@@ -55,7 +57,7 @@ async function collectVideoFiles(dirPath, rootFolder, includeSubfolders, list = 
     const fullPath = path.join(dirPath, entry.name);
     if (entry.isDirectory()) {
       if (!includeSubfolders) continue;
-      if (entry.name === OUTPUT_SUBFOLDER || entry.name.startsWith('.')) continue;
+      if ([OUTPUT_SUBFOLDER, 'converted_k8'].includes(entry.name) || entry.name.startsWith('.')) continue;
       await collectVideoFiles(fullPath, rootFolder, includeSubfolders, list);
       continue;
     }
@@ -166,7 +168,7 @@ export async function scanFolder(rawFolderPath, options = {}) {
     profile,
     outputFolder:
       (options.outputMode || OUTPUT_MODES.SUBFOLDER) === OUTPUT_MODES.SUBFOLDER
-        ? path.join(folderPath, OUTPUT_SUBFOLDER)
+        ? path.join(folderPath, getOutputSpec(profile.id).subfolder)
         : folderPath,
     summary,
     files: inspected

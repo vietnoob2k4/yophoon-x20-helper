@@ -3,6 +3,7 @@ export const OUTPUT_SUBFOLDER = 'converted_x20';
 
 export const VIDEO_EXTENSIONS = new Set([
   '.mp4',
+  '.amv',
   '.mkv',
   '.avi',
   '.mov',
@@ -26,6 +27,7 @@ export const VIDEO_EXTENSIONS = new Set([
 export const PROFILES = {
   x20_native: {
     id: 'x20_native',
+    deviceId: 'x20',
     name: 'Chuẩn màn hình Yophoon X20 (800×480)',
     description: 'Khuyên dùng: khớp độ phân giải màn hình 4.0" của X20, chạy mượt và tiết kiệm dung lượng.',
     maxWidth: 800,
@@ -39,6 +41,7 @@ export const PROFILES = {
   },
   x20_720p: {
     id: 'x20_720p',
+    deviceId: 'x20',
     name: 'HD 720p (1280×720)',
     description: 'Giữ độ nét cao hơn (tối đa 720p, 30fps, H.264 8-bit) cho video cần chi tiết rõ.',
     maxWidth: 1280,
@@ -51,6 +54,28 @@ export const PROFILES = {
     audioBitrate: '128k'
   }
 };
+
+// K8 AMV presets are provisional until tested on the user's firmware.
+PROFILES.k8_native = {
+  id: 'k8_native', deviceId: 'k8', name: 'Benjie K8 AMV (160×128)',
+  description: 'AMV 160×128, 15fps — cần thử trên firmware của máy.',
+  extension: '.amv', videoCodec: 'amv', audioCodec: 'adpcm_ima_amv',
+  maxWidth: 160, maxHeight: 128, maxFps: 15, fpsTolerance: 0.1,
+  maxBitrateKbps: 4000
+};
+PROFILES.k8_portrait = {
+  ...PROFILES.k8_native, id: 'k8_portrait',
+  name: 'Benjie K8 AMV (128×160)', maxWidth: 128, maxHeight: 160
+};
+
+export function getOutputSpec(profileId) {
+  const profile = getProfile(profileId);
+  return {
+    extension: profile.extension || '.mp4',
+    suffix: profile.deviceId === 'k8' ? 'k8' : 'x20',
+    subfolder: profile.deviceId === 'k8' ? 'converted_k8' : OUTPUT_SUBFOLDER
+  };
+}
 
 export const OUTPUT_MODES = {
   SUBFOLDER: 'subfolder',
