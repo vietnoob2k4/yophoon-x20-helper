@@ -54,6 +54,9 @@
       <button type="button" class="app-tab-btn" data-app-tab="social" role="tab" aria-selected="false" data-i18n="tabs.social">
         Tải IG / FB / X
       </button>
+      <button type="button" class="app-tab-btn" data-app-tab="duplicates" role="tab" aria-selected="false" data-i18n="tabs.duplicates">
+        Quét Ảnh / Video trùng
+      </button>
     </nav>
 
     <main class="main-content">
@@ -795,6 +798,99 @@
           </div>
 
           <div id="socialJobItemsList" class="job-items-list"></div>
+        </section>
+      </div>
+
+      <!-- Tab 6: Duplicate Image & Video Finder -->
+      <div id="duplicatesTabPanel" class="tab-panel hidden">
+        <section class="card control-card">
+          <div class="card-header">
+            <div>
+              <h2 data-i18n="dup.step1Title">1. Chọn thư mục cần quét ảnh & video trùng lặp</h2>
+              <p class="hint-text" data-i18n="dup.step1Hint">So sánh chính xác từng byte (Kích thước → Hash nhanh → SHA-256). Hiển thị rõ đường dẫn & cho phép chọn từng file để xóa.</p>
+            </div>
+            <span class="status-pill status-info" data-i18n="dup.badge">Chính xác 100% theo nội dung file</span>
+          </div>
+
+          <form id="dupScanForm" class="scan-form">
+            <div class="folder-input-row">
+              <input
+                id="dupFolderInput"
+                type="text"
+                class="text-input"
+                data-i18n-placeholder="dup.folderPlaceholder"
+                placeholder="Ví dụ: D:\Media hoặc /home/user/Pictures"
+                autocomplete="off"
+                required
+              />
+              <button type="button" id="dupBrowseBtn" class="btn btn-secondary" data-i18n="common.browseFolder">
+                Chọn thư mục...
+              </button>
+              <button type="submit" id="dupScanBtn" class="btn btn-primary" data-i18n="dup.scanBtn">
+                Quét file trùng
+              </button>
+            </div>
+
+            <div class="options-grid">
+              <label class="field">
+                <span class="field-label" data-i18n="dup.mediaFilterLabel">Loại file cần quét</span>
+                <select id="dupMediaFilter" class="select-input">
+                  <option value="all" data-i18n="dup.filterAll">Cả Ảnh & Video</option>
+                  <option value="image" data-i18n="dup.filterImage">Chỉ quét Ảnh</option>
+                  <option value="video" data-i18n="dup.filterVideo">Chỉ quét Video</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="checkbox-row">
+              <label class="checkbox-item">
+                <input id="dupIncludeSubfolders" type="checkbox" checked />
+                <span data-i18n="dup.includeSubfolders">Quét cả thư mục con</span>
+              </label>
+            </div>
+          </form>
+        </section>
+
+        <section id="dupAlertBanner" class="alert-banner hidden" role="status"></section>
+
+        <section id="dupResultsSection" class="results-section hidden">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span class="kpi-label" data-i18n="dup.kpiScanned">Tổng file đã quét</span>
+              <strong id="dupKpiScanned" class="kpi-value">0</strong>
+            </div>
+            <div class="kpi-card kpi-warn">
+              <span class="kpi-label" data-i18n="dup.kpiGroups">Nhóm bị trùng</span>
+              <strong id="dupKpiGroups" class="kpi-value">0</strong>
+            </div>
+            <div class="kpi-card kpi-err">
+              <span class="kpi-label" data-i18n="dup.kpiExtra">Bản trùng có thể xóa</span>
+              <strong id="dupKpiExtra" class="kpi-value">0</strong>
+            </div>
+            <div class="kpi-card kpi-ok">
+              <span class="kpi-label" data-i18n="dup.kpiReclaimable">Dung lượng giải phóng</span>
+              <strong id="dupKpiReclaimable" class="kpi-value">0 B</strong>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header results-header">
+              <h3 data-i18n="dup.resultsTitle">Các nhóm ảnh / video trùng nhau</h3>
+              <div class="header-actions">
+                <button type="button" id="dupSelectExtrasBtn" class="btn btn-secondary btn-sm" data-i18n="dup.selectExtrasBtn">
+                  Chọn giữ 1 bản, xóa bản thừa
+                </button>
+                <button type="button" id="dupClearSelectionBtn" class="btn btn-secondary btn-sm" data-i18n="dup.clearSelectionBtn">
+                  Bỏ chọn tất cả
+                </button>
+                <button type="button" id="dupDeleteSelectedBtn" class="btn btn-danger" disabled>
+                  Xóa file đã chọn (0)
+                </button>
+              </div>
+            </div>
+
+            <div id="dupGroupsList" class="manga-groups-list"></div>
+          </div>
         </section>
       </div>
     </main>

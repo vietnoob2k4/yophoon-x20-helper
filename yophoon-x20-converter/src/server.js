@@ -6,6 +6,11 @@ import { fileURLToPath } from 'node:url';
 import { comicJobManager } from './comicJobs.js';
 import { scanComicTarget } from './comicConverter.js';
 import { DEFAULT_PORT, PROFILES, cleanPathInput } from './config.js';
+import {
+  classifyMediaExt,
+  deleteDuplicateFiles,
+  scanDuplicates
+} from './duplicateFinder.js';
 import { checkTooling } from './ffmpeg.js';
 import { jobManager } from './jobs.js';
 import { executeMangaRename, scanMangaFolder } from './mangaRenamer.js';
@@ -322,6 +327,54 @@ async function handleApi(req, res, urlObj) {
       decodeURIComponent(socialJobMatch[1]),
       socialJobMatch[2]
     );
+  }
+
+  if (req.method === 'POST' && pathname === '/api/duplicates/scan') {
+    const body = await readJsonBody(req);
+    const result = await scanDuplicates(body.rootPath, {
+      includeSubfolders: body.includeSubfolders !== false,
+      mediaFilter: body.mediaFilter
+    });
+    return sendJson(res, 200, result);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/duplicates/delete') {
+    const body = await readJsonBody(req);
+    const result = await deleteDuplicateFiles(body.rootPath, body.filePaths);
+    return sendJson(res, 200, result);
+  }
+
+  if (req.method === 'GET' && pathname === '/api/duplicates/preview') {
+    const rawPath = urlObj.searchParams.get('path') || '';
+    const resolved = path.resolve(cleanPathInput(rawPath));
+    const ext = path.extname(resolved).toLowerCase();
+    const kind = classifyMediaExt(ext);
+    if (!kind) {
+      return sendJson(res, 403, { error: 'Chỉ hỗ trợ xem trước ảnh hoặc video' });
+    }
+    const stat = await fs.stat(resolved);
+    if (!stat.isFile()) {
+      return sendJson(res, 404, { error: 'Không tìm thấy file' });
+    }
+    const previewMime = {
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.png': 'image/png',
+      '.webp': 'image/webp',
+      '.gif': 'image/gif',
+      '.bmp': 'image/bmp',
+      '.avif': 'image/avif',
+      '.mp4': 'video/mp4',
+      '.webm': 'video/webm',
+      '.mov': 'video/quicktime'
+    };
+    const data = await fs.readFile(resolved);
+    res.writeHead(200, {
+      'Content-Type': previewMime[ext] || 'application/octet-stream',
+      'Cache-Control': 'private, max-age=60'
+    });
+    res.end(data);
+    return;
   }
 
   if (req.method === 'POST' && pathname === '/api/manga/scan') {

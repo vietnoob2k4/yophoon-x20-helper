@@ -44,7 +44,10 @@ const state = {
   activeSocialJobId: null,
   activeSocialOutputFolder: null,
   socialEventSource: null,
-  socialPollTimer: null
+  socialPollTimer: null,
+
+  dupScanResult: null,
+  selectedDupPaths: new Set()
 };
 
 const els = {
@@ -241,6 +244,24 @@ const els = {
   socialOverallProgressBar: document.getElementById('socialOverallProgressBar'),
   socialOverallProgressLabel: document.getElementById('socialOverallProgressLabel'),
   socialJobItemsList: document.getElementById('socialJobItemsList'),
+
+  duplicatesTabPanel: document.getElementById('duplicatesTabPanel'),
+  dupScanForm: document.getElementById('dupScanForm'),
+  dupFolderInput: document.getElementById('dupFolderInput'),
+  dupBrowseBtn: document.getElementById('dupBrowseBtn'),
+  dupScanBtn: document.getElementById('dupScanBtn'),
+  dupMediaFilter: document.getElementById('dupMediaFilter'),
+  dupIncludeSubfolders: document.getElementById('dupIncludeSubfolders'),
+  dupAlertBanner: document.getElementById('dupAlertBanner'),
+  dupResultsSection: document.getElementById('dupResultsSection'),
+  dupKpiScanned: document.getElementById('dupKpiScanned'),
+  dupKpiGroups: document.getElementById('dupKpiGroups'),
+  dupKpiExtra: document.getElementById('dupKpiExtra'),
+  dupKpiReclaimable: document.getElementById('dupKpiReclaimable'),
+  dupSelectExtrasBtn: document.getElementById('dupSelectExtrasBtn'),
+  dupClearSelectionBtn: document.getElementById('dupClearSelectionBtn'),
+  dupDeleteSelectedBtn: document.getElementById('dupDeleteSelectedBtn'),
+  dupGroupsList: document.getElementById('dupGroupsList'),
 
   folderModal: document.getElementById('folderModal'),
   closeFolderModalX: document.getElementById('closeFolderModalX'),
@@ -2364,6 +2385,250 @@ async function startSocialDownload() {
   }
 }
 
+/* Duplicate Image & Video Finder */
+function showDupBanner(kind, message) {
+  els.dupAlertBanner.className = `alert-banner ${kind}`;
+  els.dupAlertBanner.innerHTML = `<div>${escapeHtml(message)}</div>`;
+  els.dupAlertBanner.classList.remove('hidden');
+}
+
+function hideDupBanner() {
+  els.dupAlertBanner.classList.add('hidden');
+  els.dupAlertBanner.innerHTML = '';
+}
+
+function updateDupDeleteButton() {
+  const count = state.selectedDupPaths.size;
+  els.dupDeleteSelectedBtn.disabled = count === 0;
+  els.dupDeleteSelectedBtn.textContent = t('dup.deleteSelectedBtn', { count });
+}
+
+function selectExtraDuplicateCopies() {
+  state.selectedDupPaths.clear();
+  if (!state.dupScanResult) return;
+  for (const group of state.dupScanResult.groups) {
+    for (const file of group.files) {
+      if (!file.suggestedKeep) {
+        state.selectedDupPaths.add(file.filePath);
+      }
+    }
+  }
+  els.dupGroupsList.querySelectorAll('.dup-file-chk').forEach((chk) => {
+    chk.checked = state.selectedDupPaths.has(chk.dataset.filepath);
+  });
+  updateDupDeleteButton();
+}
+
+function renderDuplicateResults() {
+  const scan = state.dupScanResult;
+  if (!scan) return;
+
+  els.dupResultsSection.classList.remove('hidden');
+  els.dupKpiScanned.textContent = scan.summary.totalScannedFiles;
+  els.dupKpiGroups.textContent = scan.summary.duplicateGroups;
+  els.dupKpiExtra.textContent = scan.summary.duplicateFiles;
+  els.dupKpiReclaimable.textContent = formatBytes(scan.summary.reclaimableBytes);
+
+  if (scan.groups.length === 0) {
+    els.dupGroupsList.innerHTML = `<div class="hint-text">${escapeHtml(
+      t('dup.noDuplicatesOk', { total: scan.summary.totalScannedFiles })
+    )}</div>`;
+    updateDupDeleteButton();
+    return;
+  }
+
+  els.dupGroupsList.innerHTML = scan.groups
+    .map((group) => {
+      const kindLabel = group.kind === 'image' ? t('dup.kindImage') : t('dup.kindVideo');
+      const headerText = t('dup.groupHeader', {
+        kind: kindLabel,
+        size: formatBytes(group.sizeBytes),
+        count: group.files.length,
+        waste: formatBytes(group.wasteBytes)
+      });
+
+      const filesHtml = group.files
+        .map((file) => {
+          const checked = state.selectedDupPaths.has(file.filePath) ? 'checked' : '';
+          const thumbHtml =
+            file.kind === 'image'
+              ? `<img class="dup-thumb" src="/api/duplicates/preview?path=${encodeURIComponent(
+                  file.filePath
+                )}" alt="${escapeHtml(file.fileName)}" loading="lazy" />`
+              : `<div class="dup-video-icon">VIDEO</div>`;
+
+          const roleBadge = file.suggestedKeep
+            ? `<span class="status-pill status-ok">${escapeHtml(t('dup.keepSuggested'))}</span>`
+            : `<span class="status-pill status-warn">${escapeHtml(t('dup.duplicateCopy'))}</span>`;
+
+          return `
+            <div class="dup-file-row">
+              <input
+                type="checkbox"
+                class="dup-file-chk"
+                data-filepath="${escapeHtml(file.filePath)}"
+                ${checked}
+              />
+              ${thumbHtml}
+              <div class="dup-file-info">
+                <div class="file-name">${escapeHtml(file.fileName)}</div>
+                <div class="dup-file-path mono-text">${escapeHtml(t('dup.pathLabel'))} ${escapeHtml(file.filePath)}</div>
+              </div>
+              ${roleBadge}
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm dup-open-dir-btn"
+                data-dirpath="${escapeHtml(file.dirPath)}"
+              >${escapeHtml(t('dup.openContainingFolder'))}</button>
+            </div>
+          `;
+        })
+        .join('');
+
+      return `
+        <div class="manga-group-card">
+          <div class="manga-group-top">
+            <div class="file-name">${escapeHtml(headerText)}</div>
+            <span class="mono-pill">SHA256: ${escapeHtml(group.shortHash)}</span>
+          </div>
+          ${filesHtml}
+        </div>
+      `;
+    })
+    .join('');
+
+  els.dupGroupsList.querySelectorAll('.dup-file-chk').forEach((chk) => {
+    chk.addEventListener('change', (e) => {
+      const fp = e.target.dataset.filepath;
+      if (e.target.checked) state.selectedDupPaths.add(fp);
+      else state.selectedDupPaths.delete(fp);
+      updateDupDeleteButton();
+    });
+  });
+
+  els.dupGroupsList.querySelectorAll('.dup-open-dir-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        await apiJson('/api/open-folder', {
+          method: 'POST',
+          body: JSON.stringify({ folderPath: btn.dataset.dirpath })
+        });
+      } catch (err) {
+        showDupBanner('err', err.message);
+      }
+    });
+  });
+
+  updateDupDeleteButton();
+}
+
+async function runDuplicateScan(autoSelectExtras = true) {
+  const rootPath = els.dupFolderInput.value.trim();
+  if (!rootPath) {
+    showDupBanner('warn', t('dup.enterFolderWarn'));
+    return;
+  }
+
+  hideDupBanner();
+  els.dupScanBtn.disabled = true;
+  els.dupScanBtn.textContent = t('dup.scanningBtn');
+
+  try {
+    const result = await apiJson('/api/duplicates/scan', {
+      method: 'POST',
+      body: JSON.stringify({
+        rootPath,
+        mediaFilter: els.dupMediaFilter.value,
+        includeSubfolders: els.dupIncludeSubfolders.checked
+      })
+    });
+
+    state.dupScanResult = result;
+    els.dupFolderInput.value = result.rootDir;
+    if (autoSelectExtras) {
+      selectExtraDuplicateCopies();
+    } else {
+      state.selectedDupPaths.clear();
+    }
+    renderDuplicateResults();
+
+    if (result.summary.duplicateGroups === 0) {
+      showDupBanner('ok', t('dup.noDuplicatesOk', { total: result.summary.totalScannedFiles }));
+    } else {
+      showDupBanner(
+        'warn',
+        t('dup.foundWarn', {
+          groups: result.summary.duplicateGroups,
+          extra: result.summary.duplicateFiles,
+          size: formatBytes(result.summary.reclaimableBytes)
+        })
+      );
+    }
+  } catch (err) {
+    showDupBanner('err', err.message);
+  } finally {
+    els.dupScanBtn.disabled = false;
+    els.dupScanBtn.textContent = t('dup.scanBtn');
+  }
+}
+
+async function deleteSelectedDuplicates() {
+  if (!state.dupScanResult || state.selectedDupPaths.size === 0) return;
+
+  const selectedList = Array.from(state.selectedDupPaths);
+  let totalSelectedBytes = 0;
+  for (const g of state.dupScanResult.groups) {
+    for (const f of g.files) {
+      if (state.selectedDupPaths.has(f.filePath)) totalSelectedBytes += f.sizeBytes;
+    }
+  }
+
+  const confirmed = window.confirm(
+    t('dup.confirmDeletePrompt', {
+      count: selectedList.length,
+      size: formatBytes(totalSelectedBytes)
+    })
+  );
+  if (!confirmed) return;
+
+  els.dupDeleteSelectedBtn.disabled = true;
+  els.dupDeleteSelectedBtn.textContent = t('dup.deletingBtn');
+
+  try {
+    const res = await apiJson('/api/duplicates/delete', {
+      method: 'POST',
+      body: JSON.stringify({
+        rootPath: state.dupScanResult.rootDir,
+        filePaths: selectedList
+      })
+    });
+
+    await runDuplicateScan(true);
+
+    if (res.errors?.length > 0) {
+      showDupBanner(
+        'warn',
+        t('dup.deleteWithErrors', {
+          count: res.deletedCount,
+          size: formatBytes(res.freedBytes),
+          errors: res.errors.length
+        })
+      );
+    } else {
+      showDupBanner(
+        'ok',
+        t('dup.deleteDoneOk', {
+          count: res.deletedCount,
+          size: formatBytes(res.freedBytes)
+        })
+      );
+    }
+  } catch (err) {
+    showDupBanner('err', err.message);
+    updateDupDeleteButton();
+  }
+}
+
 function switchAppTab(tabName) {
   state.activeAppTab = tabName;
   els.appTabBtns.forEach((btn) => {
@@ -2376,6 +2641,7 @@ function switchAppTab(tabName) {
   els.pdfTabPanel.classList.toggle('hidden', tabName !== 'pdf');
   els.comicTabPanel.classList.toggle('hidden', tabName !== 'comic');
   els.socialTabPanel.classList.toggle('hidden', tabName !== 'social');
+  els.duplicatesTabPanel.classList.toggle('hidden', tabName !== 'duplicates');
 }
 
 /* Event Bindings */
@@ -2659,6 +2925,22 @@ els.socialOpenOutputFolderBtn.addEventListener('click', async () => {
   }
 });
 
+/* Duplicate Finder Event Bindings */
+els.dupBrowseBtn.addEventListener('click', () => openFolderModal(els.dupFolderInput));
+els.dupScanForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  runDuplicateScan(true);
+});
+els.dupSelectExtrasBtn.addEventListener('click', selectExtraDuplicateCopies);
+els.dupClearSelectionBtn.addEventListener('click', () => {
+  state.selectedDupPaths.clear();
+  els.dupGroupsList.querySelectorAll('.dup-file-chk').forEach((chk) => {
+    chk.checked = false;
+  });
+  updateDupDeleteButton();
+});
+els.dupDeleteSelectedBtn.addEventListener('click', deleteSelectedDuplicates);
+
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (!els.confirmModal.classList.contains('hidden')) closeConfirmModal();
@@ -2706,6 +2988,7 @@ window.addEventListener('x20-lang-changed', () => {
   if (state.comicScanResult) renderComicResults();
   if (state.lastComicJob) renderComicJobState(state.lastComicJob);
   if (state.lastSocialJob) renderSocialJobState(state.lastSocialJob);
+  if (state.dupScanResult) renderDuplicateResults();
   if (!els.confirmModal.classList.contains('hidden')) updateConfirmSelectionUI();
   if (!els.mangaConfirmModal.classList.contains('hidden')) updateMangaModalSelectionUI();
   if (!els.pdfConfirmModal.classList.contains('hidden')) updatePdfModalSelectionUI();
