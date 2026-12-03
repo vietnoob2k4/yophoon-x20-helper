@@ -54,6 +54,9 @@ export function detectSocialPlatform(rawUrl) {
   ) {
     return 'x';
   }
+  if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) {
+    return 'tiktok';
+  }
   return null;
 }
 
@@ -115,7 +118,7 @@ export function parseSocialUrls(rawText, options = {}) {
       throw new Error(
         allowArchive
           ? `URL không được hỗ trợ: ${line}`
-          : `URL không được hỗ trợ (chỉ hỗ trợ Instagram, Facebook, X/Twitter): ${line}`
+          : `URL không được hỗ trợ (chỉ hỗ trợ Instagram, Facebook, X/Twitter, TikTok): ${line}`
       );
     }
     unique.push({ url: line, platform });
@@ -343,8 +346,13 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
     bin = GALLERYDL_BIN;
     args = buildGalleryDlArgs(item.url, effectiveOptions);
   } else {
-    // BOTH: prefer gallery-dl (handles images + videos), fallback to yt-dlp
-    if (tooling.galleryDl.available) {
+    // BOTH: for TikTok prefer yt-dlp (profiles/videos); for IG/FB/X prefer gallery-dl (images + videos)
+    const preferYtDlp = item.platform === 'tiktok';
+    if (preferYtDlp && tooling.ytDlp.available) {
+      toolName = 'yt-dlp';
+      bin = YTDLP_BIN;
+      args = buildYtDlpArgs(item.url, effectiveOptions);
+    } else if (tooling.galleryDl.available) {
       toolName = 'gallery-dl';
       bin = GALLERYDL_BIN;
       args = buildGalleryDlArgs(item.url, effectiveOptions);

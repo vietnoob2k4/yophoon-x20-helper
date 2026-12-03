@@ -1,8 +1,8 @@
 import { EventEmitter } from 'node:events';
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { OUTPUT_MODES, getOutputSpec, cleanPathInput } from './config.js';
-import { analyzeCompatibility, convertVideo, probeFile } from './ffmpeg.js';
+import { OUTPUT_MODES, getOutputSpec, getSplitParts, cleanPathInput } from './config.js';
+import { analyzeCompatibility, convertVideo, convertVideoParts, probeFile } from './ffmpeg.js';
 import { resolveOutputPath } from './scanner.js';
 
 class ConversionJobManager {
@@ -17,12 +17,14 @@ class ConversionJobManager {
   /**
    * Create and immediately start a sequential batch conversion job.
    */
-  startJob({ folderPath, filePaths, profileId, outputMode, normalizeNames }) {
+  startJob({ folderPath, filePaths, profileId, outputMode, normalizeNames, splitParts }) {
     const cleanedFolder = cleanPathInput(folderPath);
     if (!cleanedFolder || !Array.isArray(filePaths) || filePaths.length === 0) {
       throw new Error('Danh sách file cần chuyển đổi không hợp lệ');
     }
 
+    splitParts = getSplitParts(profileId, splitParts);
+    if (splitParts) outputMode = OUTPUT_MODES.SUBFOLDER;
     const resolvedFolder = path.resolve(cleanedFolder);
     const jobId = crypto.randomUUID();
     const emitter = new EventEmitter();
@@ -34,7 +36,7 @@ class ConversionJobManager {
       const outputPath = resolveOutputPath(
         resolvedInput,
         resolvedFolder,
-        { outputMode, normalizeNames, profileId },
+        { outputMode, normalizeNames, profileId, splitParts },
         usedPaths
       );
       return {
@@ -55,6 +57,7 @@ class ConversionJobManager {
       id: jobId,
       folderPath: resolvedFolder,
       profileId,
+      splitParts,
       outputMode: outputMode || OUTPUT_MODES.SUBFOLDER,
       normalizeNames: normalizeNames !== false,
       status: 'running',
@@ -97,6 +100,7 @@ class ConversionJobManager {
           ? path.join(job.folderPath, getOutputSpec(job.profileId).subfolder)
           : job.folderPath,
       profileId: job.profileId,
+      splitParts: job.splitParts,
       outputMode: job.outputMode,
       status: job.status,
       total: job.items.length,
@@ -133,12 +137,14 @@ class ConversionJobManager {
         });
 
         let lastEmittedPct = -1;
-        const result = await convertVideo(
+        const convert = job.splitParts ? convertVideoParts : convertVideo;
+        const result = await convert(
           item.filePath,
           item.outputPath,
           analysis,
           {
             profileId: job.profileId,
+            splitParts: job.splitParts,
             replaceOriginal,
             signal: job.controller.signal
           },
@@ -157,6 +163,9 @@ class ConversionJobManager {
           }
         );
 
+        item.outputPath = result.outputPath;
+        item.outputRelativePath = path.relative(job.folderPath, result.outputPath);
+        item.parts = result.parts || null;
         item.status = 'done';
         item.percent = 100;
         item.outputSize = result.outputSize;

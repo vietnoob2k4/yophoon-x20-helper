@@ -2,7 +2,7 @@ import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { getProfile, hasUnsafeFilename } from './config.js';
+import { getProfile, getSplitParts, hasUnsafeFilename } from './config.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -72,7 +72,23 @@ export async function probeFile(filePath) {
     { timeout: 15000, maxBuffer: 10 * 1024 * 1024 }
   );
 
-  return JSON.parse(stdout || '{}');
+  const data = JSON.parse(stdout || '{}');
+  const video = data.streams?.find((stream) => stream.codec_type === 'video');
+  // AMV headers omit or round duration; count video packets to allow accurate re-splitting.
+  if (video?.codec_name === 'amv') {
+    const { stdout: counted } = await execFileAsync(FFPROBE_BIN, [
+      '-v', 'quiet', '-print_format', 'json', '-select_streams', 'v:0',
+      '-count_packets', '-show_entries', 'stream=nb_read_packets', filePath
+    ], { timeout: 120000, maxBuffer: 1024 * 1024 });
+    const frames = Number(JSON.parse(counted || '{}').streams?.[0]?.nb_read_packets);
+    const fps = parseFrameRate(video.avg_frame_rate) || parseFrameRate(video.r_frame_rate);
+    if (frames > 0 && fps) {
+      data.format ||= {};
+      data.format.duration = String(frames / fps);
+      video.duration = data.format.duration;
+    }
+  }
+  return data;
 }
 
 /**
@@ -120,21 +136,23 @@ export function analyzeCompatibility(filePath, probeData, options = {}) {
   }
 
   const isAmv = profile.videoCodec === 'amv';
+  const isAvi = profile.extension === '.avi';
+  const containerName = isAmv ? 'AMV' : isAvi ? 'AVI' : 'MP4';
   const extension = profile.extension || '.mp4';
   if (ext !== extension) {
     reasons.push(`Định dạng tệp là ${ext || 'không rõ'} (cần ${extension})`);
-  } else if (formatNames.length > 0 && !formatNames.some((n) => isAmv ? n === 'amv' || n === 'avi' : n === 'mp4' || n === 'mov')) {
-    reasons.push(`Container thực tế là ${formatNames.join(', ')} (không chuẩn ${isAmv ? 'AMV' : 'MP4'})`);
+  } else if (formatNames.length > 0 && !formatNames.some((n) => isAmv ? n === 'amv' || n === 'avi' : isAvi ? n === 'avi' : n === 'mp4' || n === 'mov')) {
+    reasons.push(`Container thực tế là ${formatNames.join(', ')} (không chuẩn ${containerName})`);
   }
 
   if (videoStream) {
     if (videoCodec !== (profile.videoCodec || 'h264')) {
-      reasons.push(`Video codec là ${videoCodec ? videoCodec.toUpperCase() : 'không rõ'} (cần ${isAmv ? 'AMV' : 'H.264/AVC'})`);
+      reasons.push(`Video codec là ${videoCodec ? videoCodec.toUpperCase() : 'không rõ'} (cần ${isAmv ? 'AMV' : isAvi ? 'MJPEG' : 'H.264/AVC'})`);
     }
     if (pixFmt && !ALLOWED_VIDEO_PIX_FMTS.has(pixFmt)) {
       reasons.push(`Hệ màu ${pixFmt} không hỗ trợ (cần yuv420p 8-bit)`);
     }
-    if (!isAmv && videoProfile && /10/i.test(videoProfile)) {
+    if (!isAmv && !isAvi && videoProfile && /10/i.test(videoProfile)) {
       reasons.push(`Profile ${videoProfile} là 10-bit (X20 chỉ đọc tốt 8-bit)`);
     }
     if (width <= 0 || height <= 0) {
@@ -154,8 +172,8 @@ export function analyzeCompatibility(filePath, probeData, options = {}) {
   }
 
   if (audioStream) {
-    if (isAmv ? audioCodec !== profile.audioCodec : !ALLOWED_AUDIO_CODECS.has(audioCodec)) {
-      reasons.push(`Âm thanh ${audioCodec ? audioCodec.toUpperCase() : 'không rõ'} không tương thích (cần ${isAmv ? 'ADPCM IMA AMV' : 'AAC hoặc MP3'})`);
+    if ((isAmv || isAvi) ? audioCodec !== profile.audioCodec : !ALLOWED_AUDIO_CODECS.has(audioCodec)) {
+      reasons.push(`Âm thanh ${audioCodec ? audioCodec.toUpperCase() : 'không rõ'} không tương thích (cần ${isAmv ? 'ADPCM IMA AMV' : isAvi ? 'PCM 16-bit' : 'AAC hoặc MP3'})`);
     }
     if (audioChannels && audioChannels > 2) {
       reasons.push(`Âm thanh ${audioChannels} kênh (cần Stereo tối đa 2 kênh)`);
@@ -209,6 +227,17 @@ export function buildFfmpegArgs(inputPath, outputPath, analysis, profileId) {
       '-c:v', 'amv', '-pix_fmt', 'yuvj420p', '-r', String(profile.maxFps), '-q:v', '5',
       '-c:a', 'adpcm_ima_amv', '-ac', '1', '-ar', '22050', '-block_size', '1470',
       '-shortest', '-f', 'amv', '-progress', 'pipe:1', '-nostats', outputPath);
+    return args;
+  }
+
+  if (profile.extension === '.avi') {
+    const args = ['-hide_banner', '-y', '-i', inputPath, '-map', '0:v:0'];
+    if (meta.hasAudio !== false) args.push('-map', '0:a:0?');
+    args.push('-vf', `scale=${profile.maxWidth}:${profile.maxHeight}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad=${profile.maxWidth}:${profile.maxHeight}:(ow-iw)/2:(oh-ih)/2,setsar=1`,
+      '-c:v', 'mjpeg', '-pix_fmt', 'yuvj420p', '-r', String(profile.maxFps), '-q:v', '5');
+    if (meta.hasAudio === false) args.push('-an');
+    else args.push('-c:a', 'pcm_s16le', '-ac', '1', '-ar', '22050');
+    args.push('-f', 'avi', '-progress', 'pipe:1', '-nostats', outputPath);
     return args;
   }
 
@@ -288,7 +317,9 @@ export async function convertVideo(inputPath, outputPath, analysis, options = {}
   const tempName = `.tmp_${process.pid}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}${extension}`;
   const tempOutputPath = path.join(targetDir, tempName);
   const args = buildFfmpegArgs(inputPath, tempOutputPath, analysis, options.profileId);
-  const durationSec = analysis?.metadata?.durationSec || 0;
+  if (options.startSec !== undefined) args.splice(args.indexOf('-i'), 0, '-ss', String(options.startSec));
+  if (options.durationSec !== undefined) args.splice(args.length - 1, 0, '-t', String(options.durationSec));
+  const durationSec = options.durationSec ?? analysis?.metadata?.durationSec ?? 0;
 
   let stderrTail = '';
   const signal = options.signal;
@@ -392,6 +423,8 @@ export async function convertVideo(inputPath, outputPath, analysis, options = {}
       });
     });
 
+    if (signal?.aborted) throw new Error('Tiến trình đã bị hủy');
+
     // Validate the newly generated file before moving it into place
     const verifyProbe = await probeFile(tempOutputPath);
     const verifyAnalysis = analyzeCompatibility(outputPath, verifyProbe, {
@@ -427,5 +460,44 @@ export async function convertVideo(inputPath, outputPath, analysis, options = {}
   } catch (err) {
     await cleanupTemp();
     throw err;
+  }
+}
+
+/** Encode equal time intervals independently so each part uses the selected K8 format. */
+export async function convertVideoParts(inputPath, requestedFolder, analysis, options = {}, onProgress = () => {}) {
+  const count = getSplitParts(options.profileId, options.splitParts);
+  const duration = analysis?.metadata?.durationSec;
+  const fps = getProfile(options.profileId).maxFps;
+  if (!count || !Number.isFinite(duration) || duration <= 0) throw new Error('Không xác định được thời lượng để chia video');
+  if (duration / count < 1 / fps) throw new Error('Video quá ngắn so với số phần đã chọn');
+  if (options.signal?.aborted) throw new Error('Tiến trình đã bị hủy');
+  await fs.mkdir(path.dirname(requestedFolder), { recursive: true });
+  // Reserve a new directory without ever overwriting a previous batch.
+  let outputPath = requestedFolder;
+  for (let suffix = 1; ; suffix += 1) {
+    try { await fs.mkdir(outputPath); break; }
+    catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      outputPath = `${requestedFolder}_${suffix}`;
+    }
+  }
+  const parts = [];
+  try {
+    for (let index = 0; index < count; index += 1) {
+      if (options.signal?.aborted) throw new Error('Tiến trình đã bị hủy');
+      const startSec = duration * index / count;
+      const durationSec = duration * (index + 1) / count - startSec;
+      const partPath = path.join(outputPath, `${String(index + 1).padStart(Math.max(2, String(count).length), '0')}${getProfile(options.profileId).extension}`);
+      const result = await convertVideo(inputPath, partPath, analysis, {
+        ...options, replaceOriginal: false, startSec, durationSec
+      }, (progress) => onProgress({ ...progress, percent: Math.min(99, Math.floor((index * 100 + progress.percent) / count)) }));
+      parts.push({ ...result, startSec, durationSec });
+    }
+    if (options.signal?.aborted) throw new Error('Tiến trình đã bị hủy');
+    return { outputPath, parts, outputSize: parts.reduce((sum, part) => sum + part.outputSize, 0) };
+  } catch (error) {
+    // This directory belongs exclusively to this attempt. Keep the source intact.
+    await fs.rm(outputPath, { recursive: true, force: true });
+    throw error;
   }
 }

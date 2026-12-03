@@ -14,7 +14,7 @@
       <span class="device-icon" aria-hidden="true">X20</span><span>Yophoon X20<small>MP4 · H.264</small></span>
     </button>
     <button type="button" class="device-btn" data-device="k8" aria-pressed="false">
-      <span class="device-icon" aria-hidden="true">K8</span><span>Benjie K8<small>AMV · 160×128</small></span>
+      <span class="device-icon" aria-hidden="true">K8</span><span>Benjie K8<small>AMV / AVI · 160×128</small></span>
     </button>
     <p id="deviceSwitchHint" class="hint-text sidebar-hint" data-i18n="device.switchHint">Chọn máy để áp dụng cấu hình chuyển đổi tương ứng.</p>
   </aside>
@@ -52,7 +52,7 @@
         CBZ / CBR → Ảnh (X20)
       </button>
       <button type="button" class="app-tab-btn" data-app-tab="social" role="tab" aria-selected="false" data-i18n="tabs.social">
-        Tải IG / FB / X
+        Tải IG / FB / X / TikTok
       </button>
       <button type="button" class="app-tab-btn" data-app-tab="duplicates" role="tab" aria-selected="false" data-i18n="tabs.duplicates">
         Quét Ảnh / Video trùng
@@ -91,6 +91,14 @@
             </button>
           </div>
 
+          <label id="k8FormatOptions" class="field hidden">
+            <span class="field-label" data-i18n="video.k8Format">Định dạng video Benjie K8</span>
+            <select id="k8FormatSelect" class="select-input">
+              <option value="amv">AMV</option>
+              <option value="avi">AVI (MJPEG / PCM)</option>
+            </select>
+          </label>
+
           <div class="options-grid">
             <label class="field">
               <span class="field-label" data-i18n="video.profileLabel">Cấu hình đích</span>
@@ -108,6 +116,18 @@
                 <option value="replace" data-i18n="video.outputReplace">Thay thế file gốc (xóa file cũ sau khi xong)</option>
               </select>
             </label>
+          </div>
+
+          <div id="k8SplitOptions" class="hidden">
+            <label class="checkbox-item">
+              <input id="k8SplitEnabled" type="checkbox" />
+              <span data-i18n="video.splitEnabled">Chia mỗi video thành nhiều phần bằng nhau</span>
+            </label>
+            <label id="k8SplitCountWrap" class="field hidden" style="margin-top:12px">
+              <span class="field-label" data-i18n="video.splitCount">Số phần cho mỗi video (2–1000)</span>
+              <input id="k8SplitCount" class="text-input" type="number" min="2" max="1000" step="1" value="10" disabled />
+            </label>
+            <p class="hint-text" data-i18n="video.splitHint">Ví dụ: video 60 phút chia 10 phần → khoảng 6 phút/phần. Lưu trong converted_k8/Ten_video_parts/01.amv, 02.amv… và giữ file gốc. Thời lượng có thể lệch một khung hình.</p>
           </div>
 
           <div class="checkbox-row">
@@ -683,7 +703,7 @@
         <section class="card control-card">
           <div class="card-header">
             <div>
-              <h2 data-i18n="social.step1Title">1. Nhập link trang / bài viết Instagram, Facebook hoặc X</h2>
+              <h2 data-i18n="social.step1Title">1. Nhập link trang / bài viết Instagram, Facebook, X hoặc TikTok</h2>
               <p class="hint-text" data-i18n-html="social.step1Hint">Mỗi dòng 1 link (hỗ trợ profile, album, reel, video). Dùng <code>gallery-dl</code> & <code>yt-dlp</code>.</p>
             </div>
             <span id="socialToolingBadge" class="status-pill status-neutral" data-i18n="social.toolingChecking">Đang kiểm tra yt-dlp / gallery-dl...</span>

@@ -185,6 +185,7 @@ async function handleApi(req, res, urlObj) {
 
     const result = await scanFolder(body.folderPath, {
       profileId: body.profileId,
+      splitParts: body.splitParts,
       outputMode: body.outputMode,
       includeSubfolders: Boolean(body.includeSubfolders),
       normalizeNames: body.normalizeNames !== false,
@@ -199,6 +200,7 @@ async function handleApi(req, res, urlObj) {
       folderPath: body.folderPath,
       filePaths: body.filePaths,
       profileId: body.profileId,
+      splitParts: body.splitParts,
       outputMode: body.outputMode,
       normalizeNames: body.normalizeNames !== false
     });

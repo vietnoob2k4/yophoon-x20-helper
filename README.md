@@ -32,6 +32,12 @@ Thanh bên trái cho phép chọn **Yophoon X20** hoặc **Benjie K8**; ứng d�
 
 Cấu hình K8 chưa được xác nhận trên máy thật. Hãy thử một đoạn ngắn với firmware của máy trước khi chuyển đổi hàng loạt hoặc dùng chế độ thay thế. Thông tin định dạng K8 tham khảo từ [mô tả sản phẩm K8](https://www.fnac.com/mp40011842/Benjie-K8-16-Go-Bluetooth-Lecteur-MP3-MP4-FM-Radio-Recorder-Lossless-video-Film/w-4); cách đóng gói AMV dựa trên [mã nguồn FFmpeg](https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/amvenc.c). Đây là preset tương thích dự kiến, chưa phải chứng nhận hỗ trợ mọi biến thể K8.
 
+### Chia video dài cho Benjie K8
+
+Trong tab **Video** của Benjie K8, chọn **AMV** hoặc **AVI (MJPEG / PCM)** ở mục **Định dạng video Benjie K8**, sau đó bật **Chia mỗi video thành nhiều phần bằng nhau**, nhập số phần (2–1000), rồi quét và xác nhận. Ví dụ 60 phút chia 10 phần sẽ được khoảng 6 phút/phần. Mỗi video xuất vào thư mục riêng `converted_k8/Ten_video_parts/` với `01.amv`, `02.amv`… hoặc `01.avi`, `02.avi`… theo định dạng đã chọn; các thư mục con của nguồn được giữ nguyên cấu trúc. Nếu tên thư mục đã tồn tại, ứng dụng thêm số thứ tự để giữ kết quả cũ.
+
+Chế độ này luôn giữ file gốc và áp dụng cả với AMV đã tương thích. Mỗi phần được mã hóa thành một video độc lập theo định dạng đã chọn; thời lượng có thể lệch một khung hình. Có thể hủy giữa chừng; thư mục đang làm dở của video hiện tại sẽ được dọn, các video đã hoàn tất vẫn được giữ lại. Nếu video quá ngắn so với số phần, ứng dụng báo lỗi và giữ nguồn.
+
 ## Yêu cầu hệ thống
 
 - **Node.js** >= 18
@@ -72,3 +78,5 @@ node src/server.js --no-open
 cd yophoon-x20-converter
 npm test
 ```
+
+AVI cho K8 dùng MJPEG, PCM mono 22050Hz, 15fps, với khung 160×128 hoặc 128×160. Cả AVI và AMV đều cần thử trên firmware thực tế của máy.

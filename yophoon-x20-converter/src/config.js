@@ -68,6 +68,16 @@ PROFILES.k8_portrait = {
   name: 'Benjie K8 AMV (128×160)', maxWidth: 128, maxHeight: 160
 };
 
+PROFILES.k8_avi = {
+  ...PROFILES.k8_native, id: 'k8_avi', name: 'Benjie K8 AVI (160×128)',
+  description: 'AVI MJPEG / PCM, 160×128, 15fps — cần thử trên firmware của máy.',
+  extension: '.avi', videoCodec: 'mjpeg', audioCodec: 'pcm_s16le'
+};
+PROFILES.k8_avi_portrait = {
+  ...PROFILES.k8_avi, id: 'k8_avi_portrait',
+  name: 'Benjie K8 AVI (128×160)', maxWidth: 128, maxHeight: 160
+};
+
 export function getOutputSpec(profileId) {
   const profile = getProfile(profileId);
   return {
@@ -120,4 +130,14 @@ export function cleanPathInput(rawPath) {
     return trimmed.slice(1, -1).trim();
   }
   return trimmed;
+}
+
+export function getSplitParts(profileId, value) {
+  if (value === undefined || value === null || value === 0) return 0;
+  const count = Number(value);
+  if (getProfile(profileId).deviceId !== 'k8') throw new Error('Chia video chỉ dành cho Benjie K8');
+  if (!Number.isInteger(count) || count < 2 || count > 1000) {
+    throw new Error('Số phần phải là số nguyên từ 2 đến 1000');
+  }
+  return count;
 }

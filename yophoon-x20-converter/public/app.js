@@ -69,6 +69,12 @@ const els = {
   browseBtn: document.getElementById('browseBtn'),
   scanBtn: document.getElementById('scanBtn'),
   profileSelect: document.getElementById('profileSelect'),
+  k8FormatOptions: document.getElementById('k8FormatOptions'),
+  k8FormatSelect: document.getElementById('k8FormatSelect'),
+  k8SplitOptions: document.getElementById('k8SplitOptions'),
+  k8SplitEnabled: document.getElementById('k8SplitEnabled'),
+  k8SplitCount: document.getElementById('k8SplitCount'),
+  k8SplitCountWrap: document.getElementById('k8SplitCountWrap'),
   outputModeSelect: document.getElementById('outputModeSelect'),
   includeSubfolders: document.getElementById('includeSubfolders'),
   normalizeNames: document.getElementById('normalizeNames'),
@@ -324,6 +330,8 @@ function updateDeviceLock() {
 function renderDevice() {
   const k8 = state.deviceId === 'k8';
   window.i18n.setDevice(state.deviceId);
+  window.i18n.setVideoFormat(els.k8FormatSelect.value);
+  els.k8FormatOptions.classList.toggle('hidden', !k8);
   applyDomTranslations();
   document.getElementById('appHeading').textContent = `${k8 ? 'Benjie K8' : 'Yophoon X20'} Toolkit`;
   document.querySelector('.brand-icon').textContent = k8 ? 'K8' : 'X20';
@@ -334,7 +342,9 @@ function renderDevice() {
   });
   const selectedProfile = els.profileSelect.value;
   const profiles = k8
-    ? [['k8_native', 'device.k8Native'], ['k8_portrait', 'device.k8Portrait']]
+    ? (els.k8FormatSelect.value === 'avi'
+      ? [['k8_avi', 'device.k8Native'], ['k8_avi_portrait', 'device.k8Portrait']]
+      : [['k8_native', 'device.k8Native'], ['k8_portrait', 'device.k8Portrait']])
     : [['x20_native', 'video.profileNative'], ['x20_720p', 'video.profile720p']];
   els.profileSelect.replaceChildren(...profiles.map(([id, key]) => new Option(t(key), id)));
   if (profiles.some(([id]) => id === selectedProfile)) els.profileSelect.value = selectedProfile;
@@ -345,8 +355,31 @@ function renderDevice() {
   els.comicOptimizeMode.replaceChildren(...presets.map(([id, key]) => new Option(t(key), id)));
   if (presets.some(([id]) => id === selectedOptimize)) els.comicOptimizeMode.value = selectedOptimize;
   document.getElementById('deviceNotice').classList.toggle('hidden', !k8);
+  updateSplitOptions();
   renderHealthBadge();
   updateDeviceLock();
+}
+
+function updateSplitOptions() {
+  const enabled = state.deviceId === 'k8' && els.k8SplitEnabled.checked;
+  els.k8SplitOptions.classList.toggle('hidden', state.deviceId !== 'k8');
+  els.k8SplitCountWrap.classList.toggle('hidden', !enabled);
+  els.k8SplitCount.disabled = !enabled;
+  els.outputModeSelect.disabled = enabled;
+  if (enabled) els.outputModeSelect.value = 'subfolder';
+}
+
+function getSplitParts() {
+  return state.deviceId === 'k8' && els.k8SplitEnabled.checked ? Number(els.k8SplitCount.value) : 0;
+}
+
+function invalidateVideoScan() {
+  updateSplitOptions();
+  state.scanResult = null;
+  state.selectedPaths.clear();
+  els.resultsSection.classList.add('hidden');
+  closeConfirmModal();
+  hideBanner();
 }
 
 function selectDevice(deviceId) {
@@ -589,7 +622,8 @@ function getClientOutputPreview(file) {
     : stem;
 
   const suffix = state.deviceId;
-  const ext = suffix === 'k8' ? 'amv' : 'mp4';
+  const ext = suffix === 'k8' ? (state.scanResult?.profile.extension?.slice(1) || els.k8FormatSelect.value) : 'mp4';
+  if (state.scanResult?.splitParts) return `converted_k8/${dirPart}${cleanStem}_parts/01.${ext} … (${state.scanResult.splitParts})`;
   if (mode === 'replace') return `${dirPart}${cleanStem}.${ext}`;
   if (mode === 'alongside') return `${dirPart}${cleanStem}_${suffix}.${ext}`;
   return `converted_${suffix}/${dirPart}${cleanStem}.${ext}`;
@@ -603,10 +637,11 @@ function openConfirmModal() {
   state.selectedPaths = new Set(incompatible.map((f) => f.filePath));
 
   const profile = scan.profile;
-  els.confirmModalTitle.textContent = t('video.modalTitleCount', { count: incompatible.length });
+  els.confirmModalTitle.textContent = t(scan.splitParts ? 'video.splitTitle' : 'video.modalTitleCount', { count: incompatible.length });
   els.confirmModalSubtitle.textContent = t('video.modalSubtitle', { folder: scan.folderPath });
-  els.targetSpecSummary.textContent = `${profile.deviceId === 'k8' ? 'AMV • ADPCM mono' : 'MP4 • H.264 8-bit • AAC'} • ≤ ${profile.maxWidth}×${profile.maxHeight} • ≤ ${profile.maxFps}fps`;
+  els.targetSpecSummary.textContent = `${profile.extension === '.avi' ? 'AVI • MJPEG • PCM mono' : profile.deviceId === 'k8' ? 'AMV • ADPCM mono' : 'MP4 • H.264 8-bit • AAC'} • ≤ ${profile.maxWidth}×${profile.maxHeight} • ≤ ${profile.maxFps}fps`;
 
+  if (scan.splitParts) els.targetSpecSummary.textContent += ` • ${t('video.splitSpec', { count: scan.splitParts })}`;
   const outputMode = els.outputModeSelect.value;
   els.replaceWarningBox.classList.toggle('hidden', outputMode !== 'replace');
 
@@ -663,6 +698,11 @@ async function runScan() {
     return;
   }
 
+  const splitParts = getSplitParts();
+  if (els.k8SplitEnabled.checked && state.deviceId === 'k8' && (!Number.isInteger(splitParts) || splitParts < 2 || splitParts > 1000)) {
+    showBanner('warn', t('video.splitInvalid'));
+    return;
+  }
   hideBanner();
   els.scanBtn.disabled = true;
   els.scanBtn.textContent = t('video.scanningBtn');
@@ -673,6 +713,7 @@ async function runScan() {
       body: JSON.stringify({
         folderPath,
         profileId: els.profileSelect.value,
+        splitParts,
         outputMode: els.outputModeSelect.value,
         includeSubfolders: els.includeSubfolders.checked,
         normalizeNames: els.normalizeNames.checked,
@@ -680,6 +721,9 @@ async function runScan() {
       })
     });
 
+    if (result.splitParts) {
+      result.files.forEach((file) => { file.reasons = file.reasons.map((reason) => /^Chia thành \d+ phần bằng nhau$/.test(reason) ? t('video.splitReason', { count: result.splitParts }) : reason); });
+    }
     state.scanResult = result;
     els.folderInput.value = result.folderPath;
     renderScanTable();
@@ -760,7 +804,9 @@ function renderJobState(job) {
         statusText = item.speed ? t('video.convertingSpeed', { speed: item.speed }) : t('video.converting');
       } else if (item.status === 'done') {
         pillClass = 'status-ok';
-        statusText = t('video.itemDone', { size: formatBytes(item.outputSize || 0) });
+        statusText = item.parts?.length
+          ? t('video.splitDone', { count: item.parts.length, size: formatBytes(item.outputSize || 0) })
+          : t('video.itemDone', { size: formatBytes(item.outputSize || 0) });
       } else if (item.status === 'failed') {
         pillClass = 'status-err';
         statusText = t('common.failed');
@@ -889,6 +935,7 @@ async function startConversion() {
         folderPath: state.scanResult.folderPath,
         filePaths: Array.from(state.selectedPaths),
         profileId: state.scanResult.profile.id,
+        splitParts: state.scanResult.splitParts,
         outputMode: els.outputModeSelect.value,
         normalizeNames: els.normalizeNames.checked
       })
@@ -3319,6 +3366,11 @@ window.addEventListener('x20-lang-changed', () => {
   if (!els.pdfConfirmModal.classList.contains('hidden')) updatePdfModalSelectionUI();
   if (!els.comicConfirmModal.classList.contains('hidden')) updateComicModalSelectionUI();
 });
+
+els.k8FormatSelect.addEventListener('change', () => { invalidateVideoScan(); renderDevice(); });
+els.profileSelect.addEventListener('change', invalidateVideoScan);
+els.k8SplitEnabled.addEventListener('change', invalidateVideoScan);
+els.k8SplitCount.addEventListener('change', invalidateVideoScan);
 
 document.querySelectorAll('[data-device]').forEach((button) => {
   button.addEventListener('click', () => selectDevice(button.dataset.device));

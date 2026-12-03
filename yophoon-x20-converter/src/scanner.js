@@ -7,6 +7,7 @@ import {
   VIDEO_EXTENSIONS,
   cleanPathInput,
   getProfile,
+  getSplitParts,
   getOutputSpec,
   sanitizeFilenameStem
 } from './config.js';
@@ -17,7 +18,8 @@ import { analyzeCompatibility, probeFile } from './ffmpeg.js';
  */
 export function resolveOutputPath(filePath, rootFolder, options = {}, usedPaths = new Set()) {
   const output = getOutputSpec(options.profileId);
-  const mode = options.outputMode || OUTPUT_MODES.SUBFOLDER;
+  const splitParts = getSplitParts(options.profileId, options.splitParts);
+  const mode = splitParts ? OUTPUT_MODES.SUBFOLDER : options.outputMode || OUTPUT_MODES.SUBFOLDER;
   const normalizeNames = options.normalizeNames !== false;
   const parsed = path.parse(filePath);
   const stem = normalizeNames ? sanitizeFilenameStem(parsed.name) : parsed.name;
@@ -37,13 +39,14 @@ export function resolveOutputPath(filePath, rootFolder, options = {}, usedPaths 
     baseName = stem;
   }
 
-  let candidate = path.join(targetDir, `${baseName}${output.extension}`);
+  const extension = splitParts ? '_parts' : output.extension;
+  let candidate = path.join(targetDir, `${baseName}${extension}`);
   let counter = 1;
   while (
     usedPaths.has(candidate.toLowerCase()) ||
     (mode === OUTPUT_MODES.ALONGSIDE && candidate.toLowerCase() === filePath.toLowerCase())
   ) {
-    candidate = path.join(targetDir, `${baseName}_${counter}${output.extension}`);
+    candidate = path.join(targetDir, `${baseName}_${counter}${extension}`);
     counter += 1;
   }
 
@@ -112,6 +115,8 @@ export async function scanFolder(rawFolderPath, options = {}) {
   }
 
   const profile = getProfile(options.profileId);
+  const splitParts = getSplitParts(profile.id, options.splitParts);
+  if (splitParts) options = { ...options, splitParts, outputMode: OUTPUT_MODES.SUBFOLDER };
   const includeSubfolders = Boolean(options.includeSubfolders);
   const videoFiles = await collectVideoFiles(folderPath, folderPath, includeSubfolders);
   videoFiles.sort((a, b) => a.localeCompare(b, 'vi'));
@@ -131,6 +136,11 @@ export async function scanFolder(rawFolderPath, options = {}) {
     try {
       const probeData = await probeFile(filePath);
       const analysis = analyzeCompatibility(filePath, probeData, options);
+      if (splitParts && analysis.metadata?.durationSec > 0) {
+        analysis.compatible = false;
+        analysis.status = 'incompatible';
+        analysis.reasons.push(`Chia thành ${splitParts} phần bằng nhau`);
+      }
       return {
         ...base,
         ...analysis,
@@ -166,6 +176,7 @@ export async function scanFolder(rawFolderPath, options = {}) {
   return {
     folderPath,
     profile,
+    splitParts,
     outputFolder:
       (options.outputMode || OUTPUT_MODES.SUBFOLDER) === OUTPUT_MODES.SUBFOLDER
         ? path.join(folderPath, getOutputSpec(profile.id).subfolder)

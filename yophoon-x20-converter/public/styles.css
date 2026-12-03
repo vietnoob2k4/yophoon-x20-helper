@@ -948,3 +948,9 @@ h3 {
   word-break: break-all;
   margin-top: 2px;
 }
+
+#k8SplitCount {
+  flex: none;
+  width: 180px;
+  max-width: 100%;
+}

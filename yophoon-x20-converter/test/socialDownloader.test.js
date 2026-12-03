@@ -16,6 +16,8 @@ test('detectSocialPlatform identifies Instagram, Facebook, and X URLs and reject
   assert.equal(detectSocialPlatform('https://fb.watch/abc123/'), 'facebook');
   assert.equal(detectSocialPlatform('https://x.com/user/status/123'), 'x');
   assert.equal(detectSocialPlatform('https://twitter.com/user/media'), 'x');
+  assert.equal(detectSocialPlatform('https://www.tiktok.com/@creator/video/123'), 'tiktok');
+  assert.equal(detectSocialPlatform('https://vm.tiktok.com/ZM12345/'), 'tiktok');
   assert.equal(detectSocialPlatform('https://example.com/photo'), null);
   assert.equal(detectSocialPlatform('file:///etc/passwd'), null);
 });

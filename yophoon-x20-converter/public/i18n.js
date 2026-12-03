@@ -8,7 +8,7 @@
       'app.subtitle': 'Chuyển đổi video MP4, đánh số ảnh Manga (01..10000) & xuất PDF thành ảnh theo thứ tự',
       'app.badges.features': 'Video • Manga • PDF • CBZ/CBR',
       'tabs.comic': 'CBZ / CBR → Ảnh (X20)',
-      'tabs.social': 'Tải IG / FB / X',
+      'tabs.social': 'Tải IG / FB / X / TikTok',
       'tabs.duplicates': 'Quét Ảnh / Video trùng',
       'tabs.vault': 'Vault',
       'app.lang.label': 'Ngôn ngữ',
@@ -286,7 +286,7 @@
       'comic.itemProgress': 'Ảnh {current}/{total} → {out} trang',
       'comic.itemDone': 'Hoàn tất ({pages} trang • {size})',
 
-      'social.step1Title': '1. Nhập link trang / bài viết Instagram, Facebook hoặc X',
+      'social.step1Title': '1. Nhập link trang / bài viết Instagram, Facebook, X hoặc TikTok',
       'social.step1Hint': 'Mỗi dòng 1 link (hỗ trợ profile, album, reel, video). Dùng <code>gallery-dl</code> & <code>yt-dlp</code>.',
       'social.toolingChecking': 'Đang kiểm tra yt-dlp / gallery-dl...',
       'social.toolingReady': 'yt-dlp & gallery-dl sẵn sàng',
@@ -294,7 +294,7 @@
       'social.toolingMissing': 'Thiếu yt-dlp & gallery-dl',
       'social.toolingMissingBanner': 'Chưa tìm thấy gallery-dl hoặc yt-dlp. Chạy lại ./start.sh hoặc cài bằng pipx / brew / winget.',
       'social.urlsLabel': 'Danh sách đường dẫn (mỗi dòng 1 URL)',
-      'social.urlsPlaceholder': 'Ví dụ:\nhttps://www.instagram.com/ten_trang/\nhttps://x.com/ten_tai_khoan/media\nhttps://www.facebook.com/reel/...',
+      'social.urlsPlaceholder': 'Ví dụ:\nhttps://www.instagram.com/ten_trang/\nhttps://x.com/ten_tai_khoan/media\nhttps://www.facebook.com/reel/...\nhttps://www.tiktok.com/@ten_kenh',
       'social.outputLabel': 'Thư mục lưu file tải về',
       'social.outputPlaceholder': 'Chọn thư mục đích để lưu ảnh & video...',
       'social.mediaTypeLabel': 'Loại nội dung muốn tải',
@@ -318,9 +318,9 @@
       'social.cookieFilePlaceholder': 'Ví dụ: /home/user/cookies.txt',
       'social.downloadBtn': 'Bắt đầu tải hàng loạt',
       'social.startingBtn': 'Đang khởi tạo...',
-      'social.progressTitle': 'Tiến trình tải từ IG / FB / X',
+      'social.progressTitle': 'Tiến trình tải từ IG / FB / X / TikTok',
       'social.cancelJobBtn': 'Hủy tải',
-      'social.enterUrlsWarn': 'Vui lòng nhập ít nhất 1 đường dẫn Instagram, Facebook hoặc X.',
+      'social.enterUrlsWarn': 'Vui lòng nhập ít nhất 1 đường dẫn Instagram, Facebook, X hoặc TikTok.',
       'social.enterOutputWarn': 'Vui lòng chọn thư mục lưu file tải về.',
       'social.jobRunning': 'Đang tải link {step}/{total}... ({done} hoàn tất)',
       'social.jobCancelling': 'Đang dừng tải...',
@@ -387,7 +387,7 @@
       'app.subtitle': 'Convert MP4 videos, zero-pad Manga images (01..10000) & export ordered PDF pages',
       'app.badges.features': 'Video • Manga • PDF • CBZ/CBR',
       'tabs.comic': 'CBZ / CBR → Images (X20)',
-      'tabs.social': 'Download IG / FB / X',
+      'tabs.social': 'Download IG / FB / X / TikTok',
       'tabs.duplicates': 'Duplicate Finder',
       'tabs.vault': 'Vault',
       'app.lang.label': 'Language',
@@ -665,7 +665,7 @@
       'comic.itemProgress': 'Image {current}/{total} → {out} pages',
       'comic.itemDone': 'Done ({pages} pages • {size})',
 
-      'social.step1Title': '1. Enter Instagram, Facebook, or X (Twitter) URLs',
+      'social.step1Title': '1. Enter Instagram, Facebook, X (Twitter), or TikTok URLs',
       'social.step1Hint': 'One URL per line (supports profiles, albums, reels, videos). Powered by <code>gallery-dl</code> & <code>yt-dlp</code>.',
       'social.toolingChecking': 'Checking yt-dlp / gallery-dl...',
       'social.toolingReady': 'yt-dlp & gallery-dl ready',
@@ -673,7 +673,7 @@
       'social.toolingMissing': 'Missing yt-dlp & gallery-dl',
       'social.toolingMissingBanner': 'gallery-dl or yt-dlp was not found. Re-run ./start.sh or install via pipx / brew / winget.',
       'social.urlsLabel': 'URLs list (one per line)',
-      'social.urlsPlaceholder': 'Example:\nhttps://www.instagram.com/username/\nhttps://x.com/username/media\nhttps://www.facebook.com/reel/...',
+      'social.urlsPlaceholder': 'Example:\nhttps://www.instagram.com/username/\nhttps://x.com/username/media\nhttps://www.facebook.com/reel/...\nhttps://www.tiktok.com/@username',
       'social.outputLabel': 'Download destination folder',
       'social.outputPlaceholder': 'Select destination folder for downloaded images & videos...',
       'social.mediaTypeLabel': 'Media type',
@@ -697,9 +697,9 @@
       'social.cookieFilePlaceholder': 'Example: /home/user/cookies.txt',
       'social.downloadBtn': 'Start batch download',
       'social.startingBtn': 'Starting...',
-      'social.progressTitle': 'IG / FB / X download progress',
+      'social.progressTitle': 'IG / FB / X / TikTok download progress',
       'social.cancelJobBtn': 'Cancel download',
-      'social.enterUrlsWarn': 'Please enter at least 1 Instagram, Facebook, or X URL.',
+      'social.enterUrlsWarn': 'Please enter at least 1 Instagram, Facebook, X, or TikTok URL.',
       'social.enterOutputWarn': 'Please select a destination folder.',
       'social.jobRunning': 'Downloading URL {step}/{total}... ({done} completed)',
       'social.jobCancelling': 'Stopping download...',
@@ -766,7 +766,7 @@
       'app.subtitle': 'Конвертация видео MP4, нумерация манги (01..10000) и экспорт PDF в изображения по порядку',
       'app.badges.features': 'Видео • Манга • PDF • CBZ/CBR',
       'tabs.comic': 'CBZ / CBR → Картинки (X20)',
-      'tabs.social': 'Скачать IG / FB / X',
+      'tabs.social': 'Скачать IG / FB / X / TikTok',
       'tabs.duplicates': 'Поиск дубликатов',
       'tabs.vault': 'Vault',
       'app.lang.label': 'Язык',
@@ -1044,7 +1044,7 @@
       'comic.itemProgress': 'Фото {current}/{total} → {out} стр.',
       'comic.itemDone': 'Готово ({pages} стр. • {size})',
 
-      'social.step1Title': '1. Введите ссылки на Instagram, Facebook или X (Twitter)',
+      'social.step1Title': '1. Введите ссылки на Instagram, Facebook, X или TikTok',
       'social.step1Hint': 'По одной ссылке в строке (профили, альбомы, reels, видео). Использует <code>gallery-dl</code> и <code>yt-dlp</code>.',
       'social.toolingChecking': 'Проверка yt-dlp / gallery-dl...',
       'social.toolingReady': 'yt-dlp и gallery-dl готовы',
@@ -1052,7 +1052,7 @@
       'social.toolingMissing': 'Нет yt-dlp и gallery-dl',
       'social.toolingMissingBanner': 'Не найдены gallery-dl или yt-dlp. Запустите ./start.sh или установите через pipx / brew / winget.',
       'social.urlsLabel': 'Список ссылок (по одной на строке)',
-      'social.urlsPlaceholder': 'Например:\nhttps://www.instagram.com/username/\nhttps://x.com/username/media\nhttps://www.facebook.com/reel/...',
+      'social.urlsPlaceholder': 'Например:\nhttps://www.instagram.com/username/\nhttps://x.com/username/media\nhttps://www.facebook.com/reel/...\nhttps://www.tiktok.com/@username',
       'social.outputLabel': 'Папка для сохранения',
       'social.outputPlaceholder': 'Выберите папку для скачанных фото и видео...',
       'social.mediaTypeLabel': 'Тип контента',
@@ -1076,9 +1076,9 @@
       'social.cookieFilePlaceholder': 'Например: /home/user/cookies.txt',
       'social.downloadBtn': 'Начать загрузку',
       'social.startingBtn': 'Запуск...',
-      'social.progressTitle': 'Ход загрузки из IG / FB / X',
+      'social.progressTitle': 'Ход загрузки из IG / FB / X / TikTok',
       'social.cancelJobBtn': 'Отменить',
-      'social.enterUrlsWarn': 'Введите хотя бы одну ссылку на Instagram, Facebook или X.',
+      'social.enterUrlsWarn': 'Введите хотя бы одну ссылку на Instagram, Facebook, X или TikTok.',
       'social.enterOutputWarn': 'Выберите папку для сохранения файлов.',
       'social.jobRunning': 'Загрузка ссылки {step}/{total}... (готово: {done})',
       'social.jobCancelling': 'Остановка загрузки...',
@@ -1171,6 +1171,43 @@
     }
   };
   for (const lang of SUPPORTED_LANGS) Object.assign(TRANSLATIONS[lang], DEVICE_TEXT[lang]);
+  const SPLIT_TEXT = {
+    vi: {
+      'video.splitEnabled': 'Chia mỗi video thành nhiều phần bằng nhau',
+      'video.splitCount': 'Số phần cho mỗi video (2–1000)',
+      'video.splitHint': 'Ví dụ: video 60 phút chia 10 phần → khoảng 6 phút/phần. Lưu trong converted_k8/Ten_video_parts/01.amv, 02.amv… và giữ file gốc. Thời lượng có thể lệch một khung hình.',
+      'video.splitInvalid': 'Nhập số phần là số nguyên từ 2 đến 1000.',
+      'video.splitTitle': 'Chia {count} video thành các phần bằng nhau',
+      'video.splitReason': 'Chia thành {count} phần bằng nhau',
+      'video.splitSpec': '{count} phần/video',
+      'video.splitDone': 'Hoàn tất {count} phần ({size})'
+    },
+    en: {
+      'video.splitEnabled': 'Split each video into equal parts',
+      'video.splitCount': 'Parts per video (2–1000)',
+      'video.splitHint': 'Example: 60 minutes ÷ 10 parts ≈ 6 minutes each. Saved to converted_k8/Video_name_parts/01.amv, 02.amv… Originals are kept. Durations may differ by one frame.',
+      'video.splitInvalid': 'Enter a whole number from 2 to 1000.',
+      'video.splitTitle': 'Split {count} videos into equal parts',
+      'video.splitReason': 'Split into {count} equal parts',
+      'video.splitSpec': '{count} parts/video',
+      'video.splitDone': 'Completed {count} parts ({size})'
+    },
+    ru: {
+      'video.splitEnabled': 'Разделить каждое видео на равные части',
+      'video.splitCount': 'Частей на видео (2–1000)',
+      'video.splitHint': 'Пример: 60 минут ÷ 10 частей ≈ 6 минут. Результат: converted_k8/Video_name_parts/01.amv, 02.amv… Оригинал сохраняется. Разница длительности — до одного кадра.',
+      'video.splitInvalid': 'Введите целое число от 2 до 1000.',
+      'video.splitTitle': 'Разделить {count} видео на равные части',
+      'video.splitReason': 'Разделить на {count} равных частей',
+      'video.splitSpec': '{count} частей/видео',
+      'video.splitDone': 'Готово {count} частей ({size})'
+    }
+  };
+  for (const lang of SUPPORTED_LANGS) Object.assign(TRANSLATIONS[lang], SPLIT_TEXT[lang]);
+  for (const [lang, label] of Object.entries({ vi: 'Định dạng video Benjie K8', en: 'Benjie K8 video format', ru: 'Формат видео Benjie K8' })) {
+    TRANSLATIONS[lang]['video.k8Format'] = label;
+  }
+  let currentVideoFormat = 'amv';
   let currentDevice = 'x20';
 
   let currentLang = 'vi';
@@ -1192,6 +1229,9 @@
       else template = template.replace(/Yophoon X20|Yophoon/g, 'Benjie K8').replace(/X20/g, 'K8');
       if (key === 'tabs.video' || key === 'app.subtitle') template = template.replace(/MP4/g, 'AMV');
       if (key.startsWith('video.output')) template = template.replace(/_x20/g, '_k8').replace(/\.mp4/g, '.amv');
+    }
+    if (currentDevice === 'k8' && currentVideoFormat === 'avi') {
+      template = template.replace(/AMV/g, 'AVI').replace(/\.amv/g, '.avi');
     }
     return template.replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? String(vars[k]) : `{${k}}`));
   }
@@ -1235,6 +1275,7 @@
   window.i18n = {
     t,
     getLang: () => currentLang,
+    setVideoFormat: (format) => { currentVideoFormat = format === 'avi' ? 'avi' : 'amv'; },
     setDevice: (device) => { currentDevice = device === 'k8' ? 'k8' : 'x20'; },
     setLanguage,
     applyDomTranslations

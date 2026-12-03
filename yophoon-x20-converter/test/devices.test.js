@@ -96,3 +96,25 @@ test('K8 comic presets resize pages to the selected image bounds', () => {
     } finally { image.destroy(); }
   }
 });
+
+
+test('K8 AVI converts with MJPEG video and PCM audio and uses AVI output paths', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'k8-avi-'));
+  try {
+    const source = path.join(root, 'source.mp4');
+    await exec('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=30:duration=1', '-f', 'lavfi', '-i', 'sine=duration=1', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', source]);
+    const analysis = analyzeCompatibility(source, await probeFile(source), { profileId: 'k8_avi_portrait' });
+    const output = resolveOutputPath(source, root, { profileId: 'k8_avi_portrait', outputMode: 'alongside' });
+    assert.equal(path.basename(output), 'source_k8.avi');
+    await convertVideo(source, output, analysis, { profileId: 'k8_avi_portrait' });
+    const probe = await probeFile(output);
+    const result = analyzeCompatibility(output, probe, { profileId: 'k8_avi_portrait' });
+    assert.equal(result.compatible, true, result.reasons.join('; '));
+    assert.equal(result.metadata.videoCodec, 'mjpeg');
+    assert.equal(result.metadata.audioCodec, 'pcm_s16le');
+    assert.equal(result.metadata.width, 128);
+    assert.equal(result.metadata.height, 160);
+    assert.equal(analyzeCompatibility(output, probe, { profileId: 'k8_native' }).compatible, false);
+    await fs.access(source);
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
