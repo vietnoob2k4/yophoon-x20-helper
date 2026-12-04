@@ -64,6 +64,7 @@ class ComicJobManager {
       targetPath: scan.targetPath,
       outputRoot: scan.outputRoot,
       padMode: scan.padMode,
+      deviceId: params.deviceId === 'k8' ? 'k8' : 'x20',
       imageFormat: scan.imageFormat,
       optimizeMode: scan.optimizeMode,
       splitDoublePages: scan.splitDoublePages,
@@ -138,6 +139,7 @@ class ComicJobManager {
           item,
           {
             imageFormat: job.imageFormat,
+            deviceId: job.deviceId,
             optimizeMode: job.optimizeMode,
             splitDoublePages: job.splitDoublePages,
             splitDirection: job.splitDirection,

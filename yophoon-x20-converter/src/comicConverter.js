@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import AdmZip from 'adm-zip';
 import * as mupdf from 'mupdf';
+import { IMAGE_EXTENSIONS, ensureX20ImageBuffer } from './imageCompatibility.js';
 import { createExtractorFromData } from 'node-unrar-js';
 import { cleanPathInput, ensureDirectory, sanitizeFilenameStem } from './config.js';
 import { PAD_MODES, computePaddingWidth, padNumbersInName } from './mangaRenamer.js';
@@ -10,7 +11,7 @@ import { computePdfPagePadWidth } from './pdfConverter.js';
 export const COMIC_OUTPUT_FOLDER = 'comic_images';
 
 export const COMIC_ARCHIVE_EXTS = new Set(['.cbz', '.cbr']);
-export const COMIC_IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.bmp', '.gif']);
+export const COMIC_IMAGE_EXTS = new Set(IMAGE_EXTENSIONS);
 
 export const COMIC_OUTPUT_MODES = {
   ALONGSIDE: 'alongside',
@@ -499,7 +500,10 @@ export async function extractAndOptimizeComic(item, options = {}, onProgress = n
 
     const entry = entries[idx];
     const rawBuf = entry.getBuffer();
-    const outputs = processComicImageBuffer(rawBuf, entry.ext, options);
+    const normalized = options.deviceId === 'k8'
+      ? { buffer: rawBuf, ext: entry.ext.replace(/^\./, '') }
+      : await ensureX20ImageBuffer(rawBuf, entry.ext, { signal });
+    const outputs = processComicImageBuffer(normalized.buffer, `.${normalized.ext}`, options);
 
     for (const out of outputs) {
       outputPageNum += 1;

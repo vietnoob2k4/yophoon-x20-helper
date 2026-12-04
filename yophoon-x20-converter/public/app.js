@@ -379,6 +379,7 @@ function renderDevice() {
   els.comicOptimizeMode.replaceChildren(...presets.map(([id, key]) => new Option(t(key), id)));
   if (presets.some(([id]) => id === selectedOptimize)) els.comicOptimizeMode.value = selectedOptimize;
   document.getElementById('deviceNotice').classList.toggle('hidden', !k8);
+  document.getElementById('x20ImagePolicy').classList.toggle('hidden', k8);
   updateSplitOptions();
   renderHealthBadge();
   updateDeviceLock();
@@ -1385,6 +1386,7 @@ async function runMangaScan(openModalOnChanges = true) {
       body: JSON.stringify({
         rootPath,
         padMode: els.mangaPadMode.value,
+        deviceId: state.deviceId,
         includeSubfolders: els.mangaIncludeSubfolders.checked,
         renameFolders: els.mangaRenameFolders.checked,
         normalizeNames: els.mangaNormalizeNames.checked
@@ -1432,6 +1434,7 @@ async function executeMangaRenameAction() {
       body: JSON.stringify({
         rootPath: state.mangaScanResult.rootPath,
         padMode: els.mangaPadMode.value,
+        deviceId: state.deviceId,
         includeSubfolders: els.mangaIncludeSubfolders.checked,
         renameFolders: els.mangaRenameFolders.checked,
         normalizeNames: els.mangaNormalizeNames.checked,
@@ -2046,6 +2049,7 @@ async function runComicScan() {
         padMode: els.comicPadMode.value,
         imageFormat: els.comicImageFormat.value,
         optimizeMode: els.comicOptimizeMode.value,
+        deviceId: state.deviceId,
         splitDoublePages: els.comicSplitDoublePages.checked,
         splitDirection: els.comicSplitDirection.value,
         jpegQuality: 80,
@@ -2273,6 +2277,7 @@ async function startComicConversion() {
         padMode: els.comicPadMode.value,
         imageFormat: els.comicImageFormat.value,
         optimizeMode: els.comicOptimizeMode.value,
+        deviceId: state.deviceId,
         splitDoublePages: els.comicSplitDoublePages.checked,
         splitDirection: els.comicSplitDirection.value,
         jpegQuality: 80,
@@ -2475,6 +2480,7 @@ async function startSocialDownload() {
       method: 'POST',
       body: JSON.stringify({
         urlsText,
+        deviceId: state.deviceId,
         outputDir,
         mediaType: els.socialMediaType.value,
         maxItems: Number(els.socialMaxItems.value),
@@ -2935,6 +2941,7 @@ async function startVaultDownload() {
       method: 'POST',
       body: JSON.stringify({
         urlsText,
+        deviceId: state.deviceId,
         outputDir,
         mediaType: els.vaultMediaType.value,
         maxItems: Number(els.vaultMaxItems.value),

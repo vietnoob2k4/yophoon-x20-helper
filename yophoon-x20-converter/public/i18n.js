@@ -1274,6 +1274,9 @@
     TRANSLATIONS[lang]['video.k8Format'] = label;
   }
   let currentVideoFormat = 'amv';
+  TRANSLATIONS.vi['image.x20Policy'] = 'X20: ảnh ngoài JPG/JPEG, PNG, BMP, GIF tự đổi sang JPG khi tải hoặc xuất. Manga hiển thị đổi định dạng trong bước xác nhận.';
+  TRANSLATIONS.en['image.x20Policy'] = 'X20: images outside JPG/JPEG, PNG, BMP and GIF are automatically converted to JPG on download or export. Manga format changes appear in the confirmation step.';
+  TRANSLATIONS.ru['image.x20Policy'] = 'X20: изображения кроме JPG/JPEG, PNG, BMP и GIF автоматически преобразуются в JPG при загрузке или экспорте. Изменения формата манги показаны перед подтверждением.';
   let currentDevice = 'x20';
 
   let currentLang = 'vi';

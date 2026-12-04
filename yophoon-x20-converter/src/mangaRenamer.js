@@ -1,18 +1,10 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { IMAGE_EXTENSIONS as ALL_IMAGE_EXTENSIONS, imageFileNeedsX20Conversion, ensureX20ImageBuffer } from './imageCompatibility.js';
 import { OUTPUT_SUBFOLDER, cleanPathInput, sanitizeFilenameStem } from './config.js';
 
-export const IMAGE_EXTENSIONS = new Set([
-  '.jpg',
-  '.jpeg',
-  '.png',
-  '.bmp',
-  '.gif',
-  '.webp',
-  '.tif',
-  '.tiff'
-]);
+export const IMAGE_EXTENSIONS = new Set(ALL_IMAGE_EXTENSIONS);
 
 export const PAD_MODES = {
   AUTO: 'auto',
@@ -72,25 +64,28 @@ function isIgnoredEntryName(name) {
 /**
  * Plan renames inside a single set of sibling entries (files or folders), checking collisions.
  */
-function planSiblingRenames(entries, parentDir, padMode, normalizeNames, isDirectory = false) {
+async function planSiblingRenames(entries, parentDir, padMode, normalizeNames, isDirectory = false, deviceId = 'x20') {
   const stems = entries.map((e) => (isDirectory ? e.name : path.parse(e.name).name));
   const padWidth = computePaddingWidth(stems, padMode);
 
-  const rawPlans = entries.map((entry) => {
+  const rawPlans = [];
+  for (const entry of entries) {
     const oldName = entry.name;
-    const ext = isDirectory ? '' : path.extname(oldName);
+    const needsConversion = !isDirectory && deviceId !== 'k8' && await imageFileNeedsX20Conversion(path.join(parentDir, oldName));
+    const ext = isDirectory ? '' : needsConversion ? '.jpg' : path.extname(oldName);
     const stem = isDirectory ? oldName : path.parse(oldName).name;
     const newStem = padNumbersInName(stem, padWidth, normalizeNames);
     const newName = `${newStem}${ext}`;
 
-    return {
+    rawPlans.push({
       oldName,
       newName,
       oldPath: path.join(parentDir, oldName),
       newPath: path.join(parentDir, newName),
-      needsRename: newName !== oldName
-    };
-  });
+      needsConversion,
+      needsRename: newName !== oldName || needsConversion
+    });
+  }
 
   // Count every expected final lowercase name in this directory to catch collisions
   const targetCounts = new Map();
@@ -203,12 +198,12 @@ export async function scanMangaFolder(rawRootPath, options = {}) {
     // 1. Plan image renames inside this directory
     if (dirInfo.imageFiles.length > 0) {
       totalImages += dirInfo.imageFiles.length;
-      const { padWidth, items } = planSiblingRenames(
+      const { padWidth, items } = await planSiblingRenames(
         dirInfo.imageFiles,
         dirInfo.dirPath,
         padMode,
         normalizeNames,
-        false
+        false, options.deviceId
       );
 
       const finalItems = items.map((item) => {
@@ -248,7 +243,7 @@ export async function scanMangaFolder(rawRootPath, options = {}) {
 
     // 2. Plan sibling subfolder renames (never renaming rootPath itself)
     if (renameFolders && includeSubfolders && dirInfo.subdirs.length > 0) {
-      const { padWidth: folderPadWidth, items: subPlans } = planSiblingRenames(
+      const { padWidth: folderPadWidth, items: subPlans } = await planSiblingRenames(
         dirInfo.subdirs,
         dirInfo.dirPath,
         padMode,
@@ -322,7 +317,13 @@ async function twoPhaseRenameBatch(items, parentDir, isDirectory) {
   let renamed = 0;
   for (const item of staged) {
     try {
-      await fs.rename(item.tempPath, item.newPath);
+      if (item.needsConversion) {
+        const result = await ensureX20ImageBuffer(await fs.readFile(item.tempPath), path.extname(item.oldName));
+        await fs.writeFile(item.newPath, result.buffer, { flag: 'wx' });
+        await fs.unlink(item.tempPath);
+      } else {
+        await fs.rename(item.tempPath, item.newPath);
+      }
       renamed += 1;
     } catch (err) {
       // Best-effort rollback back to original path if final rename fails

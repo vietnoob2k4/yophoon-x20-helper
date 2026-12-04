@@ -4,32 +4,14 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import * as mupdf from 'mupdf';
+import { IMAGE_EXTENSIONS, convertImageFileToJpg, ensureX20ImageFile, imageFileNeedsX20Conversion } from './imageCompatibility.js';
+export { convertImageFileToJpg } from './imageCompatibility.js';
 import { cleanPathInput, ensureDirectory } from './config.js';
 
 const execFileAsync = promisify(execFile);
 
 const YTDLP_BIN = process.env.YTDLP_PATH || 'yt-dlp';
 const GALLERYDL_BIN = process.env.GALLERYDL_PATH || 'gallery-dl';
-const FFMPEG_BIN = process.env.FFMPEG_PATH || 'ffmpeg';
-
-const CONVERTIBLE_IMAGE_EXTS = new Set([
-  '.webp',
-  '.png',
-  '.bmp',
-  '.gif',
-  '.avif',
-  '.tif',
-  '.tiff'
-]);
-
-const MUPDF_FALLBACK_MIMES = {
-  '.png': 'image/png',
-  '.bmp': 'image/bmp',
-  '.gif': 'image/gif',
-  '.tif': 'image/tiff',
-  '.tiff': 'image/tiff'
-};
 
 const ALLOWED_COOKIES_BROWSERS = new Set(['chrome', 'firefox', 'edge', 'brave', 'safari', 'chromium']);
 
@@ -332,116 +314,6 @@ function runProcess(bin, args, onLine, signal) {
   });
 }
 
-async function convertWithFfmpeg(srcPath, tmpPath, signal) {
-  await execFileAsync(
-    FFMPEG_BIN,
-    [
-      '-y',
-      '-i',
-      srcPath,
-      '-vf',
-      'split[a][b];[a]drawbox=c=white:t=fill[bg];[bg][b]overlay=shortest=1',
-      '-frames:v',
-      '1',
-      '-q:v',
-      '2',
-      tmpPath
-    ],
-    { timeout: 30000, windowsHide: true, ...(signal ? { signal } : {}) }
-  );
-}
-
-async function convertWithMupdf(srcPath, ext, tmpPath) {
-  const mime = MUPDF_FALLBACK_MIMES[ext];
-  if (!mime) {
-    throw new Error(`Không hỗ trợ chuyển ${ext} sang JPG`);
-  }
-  const srcBuf = await fs.readFile(srcPath);
-  const doc = mupdf.Document.openDocument(srcBuf, mime);
-  const page = doc.loadPage(0);
-  try {
-    const pm = page.toPixmap(mupdf.Matrix.identity, mupdf.ColorSpace.DeviceRGB, false);
-    try {
-      await fs.writeFile(tmpPath, pm.asJPEG(90));
-    } finally {
-      pm.destroy();
-    }
-  } finally {
-    page.destroy();
-    doc.destroy();
-  }
-}
-
-/**
- * Convert a downloaded image (.webp, .png, .bmp, .gif, .avif, .tiff, or .jpeg) to .jpg and remove the source.
- */
-export async function convertImageFileToJpg(srcPath, options = {}) {
-  const signal = options.signal || null;
-  const usedTargets = options.usedTargets || null;
-  const stat = await fs.stat(srcPath).catch(() => null);
-  if (!stat || !stat.isFile()) {
-    return { converted: false, outputPath: srcPath };
-  }
-
-  const parsed = path.parse(srcPath);
-  const ext = parsed.ext.toLowerCase();
-  if (ext === '.jpg') {
-    if (usedTargets) usedTargets.add(srcPath);
-    return { converted: false, outputPath: srcPath };
-  }
-
-  const resolveUniqueTarget = async () => {
-    let candidate = path.join(parsed.dir, `${parsed.name}.jpg`);
-    if (!usedTargets || !usedTargets.has(candidate)) {
-      return candidate;
-    }
-    for (let idx = 1; ; idx += 1) {
-      candidate = path.join(parsed.dir, `${parsed.name}_${idx}.jpg`);
-      if (!usedTargets.has(candidate)) {
-        const exists = await fs.stat(candidate).catch(() => null);
-        if (!exists) return candidate;
-      }
-    }
-  };
-
-  if (ext === '.jpeg') {
-    const targetPath = await resolveUniqueTarget();
-    await fs.rename(srcPath, targetPath);
-    if (usedTargets) usedTargets.add(targetPath);
-    return { converted: true, outputPath: targetPath };
-  }
-
-  if (!CONVERTIBLE_IMAGE_EXTS.has(ext)) {
-    return { converted: false, outputPath: srcPath };
-  }
-
-  const targetPath = await resolveUniqueTarget();
-  const tmpName = `.tmp_${process.pid}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
-  const tmpPath = path.join(parsed.dir, tmpName);
-
-  try {
-    try {
-      await convertWithFfmpeg(srcPath, tmpPath, signal);
-    } catch (ffmpegErr) {
-      if (signal?.aborted) throw ffmpegErr;
-      await convertWithMupdf(srcPath, ext, tmpPath);
-    }
-
-    const outStat = await fs.stat(tmpPath).catch(() => null);
-    if (!outStat || outStat.size === 0) {
-      throw new Error('File JPG đầu ra rỗng');
-    }
-
-    await fs.rename(tmpPath, targetPath);
-    await fs.unlink(srcPath).catch(() => {});
-    if (usedTargets) usedTargets.add(targetPath);
-    return { converted: true, outputPath: targetPath };
-  } catch (err) {
-    await fs.unlink(tmpPath).catch(() => {});
-    throw err;
-  }
-}
-
 /**
  * Download media from one social URL using gallery-dl and/or yt-dlp.
  */
@@ -509,9 +381,11 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
 
   let downloadedCount = 0;
   let lastMessage = '';
+  const autoX20 = options.deviceId !== 'k8';
   const shouldConvertToJpg = Boolean(options.convertToJpg) || item.platform === 'imhentai';
   const downloadedImagePaths = new Set();
 
+  let downloadError = null;
   try {
     await runProcess(
       bin,
@@ -522,14 +396,15 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
           // gallery-dl prints each saved file path on stdout (prefixed with "# " if skipped)
           if (stream === 'stdout' && !line.startsWith('[')) {
             downloadedCount += 1;
-            if (shouldConvertToJpg) {
+            if (shouldConvertToJpg || autoX20) {
               const rawPath = line.startsWith('# ') ? line.slice(2).trim() : line;
               if (rawPath) {
                 const resolvedPath = path.isAbsolute(rawPath)
                   ? rawPath
                   : path.resolve(outputDir, rawPath);
                 const ext = path.extname(resolvedPath).toLowerCase();
-                if (ext === '.jpg' || ext === '.jpeg' || CONVERTIBLE_IMAGE_EXTS.has(ext)) {
+                const relative = path.relative(outputDir, resolvedPath);
+                if (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative) && IMAGE_EXTENSIONS.has(ext)) {
                   downloadedImagePaths.add(resolvedPath);
                 }
               }
@@ -549,21 +424,22 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
         }
       },
       signal
-    );
+    ).catch((error) => { downloadError = error; });
 
-    if (shouldConvertToJpg && downloadedImagePaths.size > 0) {
+    if ((shouldConvertToJpg || autoX20) && downloadedImagePaths.size > 0) {
       const usedTargets = new Set();
       const imageList = Array.from(downloadedImagePaths);
       let convertedCount = 0;
+      const conversionErrors = [];
       for (const filePath of imageList) {
         if (signal?.aborted) break;
         const ext = path.extname(filePath).toLowerCase();
-        if (ext === '.jpg') {
+        if (ext === '.jpg' && !autoX20) {
           usedTargets.add(filePath);
           continue;
         }
         try {
-          const result = await convertImageFileToJpg(filePath, { signal, usedTargets });
+          const result = await (shouldConvertToJpg ? convertImageFileToJpg(filePath, { signal, usedTargets, force: autoX20 && await imageFileNeedsX20Conversion(filePath) }) : ensureX20ImageFile(filePath, { signal, usedTargets }));
           if (result.converted) {
             convertedCount += 1;
             if (onProgress) {
@@ -576,6 +452,7 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
           }
         } catch (convErr) {
           if (signal?.aborted) throw convErr;
+          conversionErrors.push(`${path.basename(filePath)}: ${convErr.message}`);
           if (onProgress) {
             onProgress({
               tool: toolName,
@@ -585,7 +462,9 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
           }
         }
       }
+      if (conversionErrors.length) throw new Error(`Không chuyển được ảnh sang JPG: ${conversionErrors.join('; ')}`);
     }
+    if (downloadError) throw downloadError;
   } finally {
     if (tempCookieFile) {
       await fs.unlink(tempCookieFile).catch(() => {});

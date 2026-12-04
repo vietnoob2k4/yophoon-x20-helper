@@ -39,6 +39,7 @@ class SocialJobManager {
 
     const job = {
       id: jobId,
+      deviceId: params.deviceId === 'k8' ? 'k8' : 'x20',
       outputFolder: outputDir,
       mediaType: params.mediaType || 'both',
       maxItems: Math.max(0, Number(params.maxItems) || 0),
@@ -114,6 +115,7 @@ class SocialJobManager {
           item,
           {
             outputDir: job.outputFolder,
+            deviceId: job.deviceId,
             mediaType: job.mediaType,
             maxItems: job.maxItems,
             cookieMode: job.cookieMode,

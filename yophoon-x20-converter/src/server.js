@@ -234,6 +234,7 @@ async function handleApi(req, res, urlObj) {
     const result = await scanPdfTarget(body.targetPath, {
       includeSubfolders: body.includeSubfolders !== false,
       padMode: body.padMode,
+      deviceId: body.deviceId,
       imageFormat: body.imageFormat,
       normalizeNames: body.normalizeNames !== false,
       outputMode: body.outputMode,
@@ -249,6 +250,7 @@ async function handleApi(req, res, urlObj) {
       filePaths: body.filePaths,
       includeSubfolders: body.includeSubfolders !== false,
       padMode: body.padMode,
+      deviceId: body.deviceId,
       imageFormat: body.imageFormat,
       dpi: body.dpi,
       jpegQuality: body.jpegQuality,
@@ -275,6 +277,7 @@ async function handleApi(req, res, urlObj) {
     const result = await scanComicTarget(body.targetPath, {
       includeSubfolders: body.includeSubfolders !== false,
       padMode: body.padMode,
+      deviceId: body.deviceId,
       imageFormat: body.imageFormat,
       optimizeMode: body.optimizeMode,
       splitDoublePages: Boolean(body.splitDoublePages),
@@ -294,6 +297,7 @@ async function handleApi(req, res, urlObj) {
       filePaths: body.filePaths,
       includeSubfolders: body.includeSubfolders !== false,
       padMode: body.padMode,
+      deviceId: body.deviceId,
       imageFormat: body.imageFormat,
       optimizeMode: body.optimizeMode,
       splitDoublePages: Boolean(body.splitDoublePages),
@@ -321,6 +325,7 @@ async function handleApi(req, res, urlObj) {
     const body = await readJsonBody(req);
     const job = await socialJobManager.startJob({
       urlsText: body.urlsText,
+      deviceId: body.deviceId,
       outputDir: body.outputDir,
       mediaType: body.mediaType,
       maxItems: body.maxItems,
@@ -338,6 +343,7 @@ async function handleApi(req, res, urlObj) {
     const body = await readJsonBody(req);
     const job = await socialJobManager.startJob({
       urlsText: body.urlsText,
+      deviceId: body.deviceId,
       outputDir: body.outputDir,
       mediaType: body.mediaType,
       maxItems: body.maxItems,
@@ -425,6 +431,7 @@ async function handleApi(req, res, urlObj) {
     const body = await readJsonBody(req);
     const result = await scanMangaFolder(body.rootPath, {
       padMode: body.padMode,
+      deviceId: body.deviceId,
       includeSubfolders: body.includeSubfolders !== false,
       renameFolders: body.renameFolders !== false,
       normalizeNames: Boolean(body.normalizeNames)
@@ -436,6 +443,7 @@ async function handleApi(req, res, urlObj) {
     const body = await readJsonBody(req);
     const result = await executeMangaRename(body.rootPath, {
       padMode: body.padMode,
+      deviceId: body.deviceId,
       includeSubfolders: body.includeSubfolders !== false,
       renameFolders: body.renameFolders !== false,
       normalizeNames: Boolean(body.normalizeNames),

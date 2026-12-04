@@ -80,3 +80,9 @@ npm test
 ```
 
 AVI cho K8 dùng MJPEG, PCM mono 22050Hz, 15fps, với khung 160×128 hoặc 128×160. Cả AVI và AMV đều cần thử trên firmware thực tế của máy.
+
+## Tự chuẩn hóa ảnh cho X20
+
+Khi chọn X20, ảnh tải về qua các tab tải media được kiểm tra tự động; không cần bật tùy chọn JPG. Quy tắc ứng dụng giữ JPG/JPEG, PNG, BMP và GIF; các định dạng khác được nhận diện như WebP, AVIF, TIFF, HEIC/HEIF… được giải mã và xuất JPG. Ảnh WebP/AVIF mang đuôi `.jpg` cũng được nhận diện qua chữ ký nội dung. Quy tắc này áp dụng cho CBZ/CBR kể cả khi chọn giữ nguyên ảnh; ở Manga, thay đổi sang `.jpg` xuất hiện trong kế hoạch xác nhận cùng thao tác đệm số. PDF chỉ xuất JPG/PNG nên đã nằm trong nhóm được giữ.
+
+Không ghi đè JPG có sẵn: tải ảnh sẽ thêm hậu tố khi trùng tên; Manga giữ cơ chế báo xung đột trong kế hoạch. Nếu bộ giải mã FFmpeg/MuPDF không đọc được ảnh, ứng dụng giữ nguồn và báo lỗi thay vì báo hoàn tất. GIF/ảnh động cần chuyển JPG sẽ lấy khung đầu, vùng trong suốt được ghép nền trắng. Các tab quét trùng và đồng bộ Drive không tạo ảnh mới nên không tự sửa dữ liệu nguồn.
