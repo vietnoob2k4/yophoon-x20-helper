@@ -50,6 +50,11 @@ Start-WindowsApp -ProjectRoot $appRoot -WithoutBrowser
 Assert-True ($toolLog.Contains('node.exe:src/server.js|--no-open')) 'NoOpen switch was lost'
 Assert-True ($installLog.Count -eq 1) 'Installed Node was installed again'
 
+New-Item -ItemType File -Path (Join-Path $appRoot '.optional-tools-disabled') -Force > $null
+$toolLog.Clear()
+Start-WindowsApp -ProjectRoot $appRoot
+Assert-True ($toolLog.Count -eq 1 -and $toolLog[0] -eq 'node.exe:src/server.js') 'Web-only mode installed optional tools or did not start the server'
+
 $env:FAKE_SERVER_FAIL = '1'
 $failed = $false
 try { Start-WindowsApp -ProjectRoot $appRoot } catch { $failed = $true }

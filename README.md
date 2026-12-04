@@ -44,6 +44,17 @@ Chế độ này luôn giữ file gốc và áp dụng cả với AMV đã tươ
 - **FFmpeg** và **FFprobe** có sẵn trong biến môi trường `PATH` (chỉ cần cho tab Video; tab đổi tên Manga & chuyển PDF → Ảnh chạy trực tiếp bằng Node.js + `mupdf`)
 - **yt-dlp** và **gallery-dl** có sẵn trong `PATH` (chỉ cần cho tab Tải IG / FB / X và tab ẩn Vault; `start.sh` sẽ tự kiểm tra và cài đặt nếu thiếu)
 
+## Gỡ công cụ tùy chọn (Windows / Ubuntu)
+
+Mở thư mục `uninstaller`:
+
+- **Windows:** nhấp đúp `uninstall-windows.bat`, nhập `REMOVE` để xác nhận. Có thể xuất hiện yêu cầu quyền quản trị.
+- **Ubuntu:** chạy `uninstall-ubuntu.sh` bằng tùy chọn **Run in Terminal / Chạy trong Terminal** của trình quản lý file; hoặc mở terminal tại thư mục dự án và chạy `bash uninstaller/uninstall-ubuntu.sh`. Nhập `GO` để xác nhận, mật khẩu sudo nếu được yêu cầu.
+
+Bộ gỡ xử lý **WARP, gallery-dl, yt-dlp, rclone, FFmpeg/FFprobe**, kể cả công cụ đã có trước khi cài ứng dụng; phần mềm khác dùng chung các công cụ này cũng sẽ bị ảnh hưởng. Giữ **Node.js, npm, Python, node_modules và các thư viện web**, cấu hình/tài khoản và file đã tải. Không chạy `autoremove`, không xóa thư mục tải xuống hay thư viện Python dùng chung. Các thư viện hệ thống dùng chung có thể còn lại. Ubuntu xử lý APT, pipx, pip; Windows xử lý winget, Chocolatey, Scoop và pip ở các Python tìm thấy. Bản cài thủ công hoặc manager khác được cảnh báo để xử lý riêng, không tự xóa file tùy ý. Nếu gỡ lỗi, đọc cảnh báo và chạy lại; Windows có thể yêu cầu quyền quản trị.
+
+Sau khi xác nhận, file `.optional-tools-disabled` được tạo ở thư mục gốc. Cả hai launcher vẫn mở giao diện web nhưng **không tự cài lại công cụ đã gỡ**; các chức năng phụ thuộc công cụ đó sẽ không dùng được. Muốn cài lại, xóa file này rồi chạy launcher như trước. File gỡ giữ nguyên mã nguồn ứng dụng.
+
 ## Cách chạy
 
 ### Windows: nhấp đúp để chạy

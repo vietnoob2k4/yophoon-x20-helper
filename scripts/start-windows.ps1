@@ -127,12 +127,14 @@ function Start-WindowsApp {
     }
     if (-not $node -or $nodeMajor -lt 18) { throw 'Node.js >= 18 is required. Finish its installation, then double-click the launcher again.' }
     Write-Host '[INFO] Node.js is ready.'
-    Ensure-OptionalTool 'ffmpeg.exe' 'Gyan.FFmpeg' @('-version')
-    if (-not (Find-WorkingTool 'ffprobe.exe' @('-version'))) { Write-Host '[WARN] FFprobe is missing; video scanning is unavailable.' -ForegroundColor Yellow }
-    Ensure-OptionalTool 'yt-dlp.exe' 'yt-dlp.yt-dlp'
-    Ensure-GalleryDl
-    Ensure-OptionalTool 'rclone.exe' 'Rclone.Rclone' @('version')
-    Ensure-WindowsWarp
+    if (-not (Test-Path -LiteralPath (Join-Path $ProjectRoot '.optional-tools-disabled'))) {
+        Ensure-OptionalTool 'ffmpeg.exe' 'Gyan.FFmpeg' @('-version')
+        if (-not (Find-WorkingTool 'ffprobe.exe' @('-version'))) { Write-Host '[WARN] FFprobe is missing; video scanning is unavailable.' -ForegroundColor Yellow }
+        Ensure-OptionalTool 'yt-dlp.exe' 'yt-dlp.yt-dlp'
+        Ensure-GalleryDl
+        Ensure-OptionalTool 'rclone.exe' 'Rclone.Rclone' @('version')
+        Ensure-WindowsWarp
+    } else { Write-Host '[INFO] Web-only mode: optional tool installation is disabled.' }
     Push-Location -LiteralPath $appDirectory
     try {
         foreach ($dependency in @('mupdf', 'adm-zip', 'node-unrar-js')) {

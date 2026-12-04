@@ -347,6 +347,8 @@ if ! command -v npm >/dev/null 2>&1; then
   exit 1
 fi
 
+# Optional tools stay disabled after running the uninstaller.
+if [ ! -f "$SCRIPT_DIR/.optional-tools-disabled" ]; then
 # 2. Check & auto-install FFmpeg & FFprobe
 if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
   install_ffmpeg
@@ -374,6 +376,10 @@ is_tool_working rclone version && echo "rclone: $(rclone version 2>/dev/null | h
 
 # 2d. Install WARP on first launch; keep the app usable if installation is declined/fails.
 ensure_warp || echo "[WARN] Chua cai/hoan tat WARP. App van mo; tai qua WARP chi chay sau khi Kiem tra WARP thanh cong."
+
+else
+  echo "[INFO] Che do chi mo web: bo qua cai dat cong cu tuy chon."
+fi
 
 # 3. Check & auto-install npm dependencies
 cd "$APP_DIR"
