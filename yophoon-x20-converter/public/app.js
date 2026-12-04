@@ -357,6 +357,7 @@ function renderDevice() {
   window.i18n.setVideoFormat(els.k8FormatSelect.value);
   els.k8FormatOptions.classList.toggle('hidden', !k8);
   applyDomTranslations();
+  document.getElementById('downloadProxyStatus').textContent = t(document.getElementById('downloadProxyEnabled').checked ? 'proxy.pending' : 'proxy.off');
   document.getElementById('appHeading').textContent = `${k8 ? 'Benjie K8' : 'Yophoon X20'} Toolkit`;
   document.querySelector('.brand-icon').textContent = k8 ? 'K8' : 'X20';
   document.querySelectorAll('[data-device]').forEach((button) => {
@@ -476,6 +477,35 @@ async function apiJson(url, options = {}) {
     if (operation) { state.pendingOperations -= 1; updateDeviceLock(); }
   }
 }
+
+function proxySelectionChanged() {
+  const enabled = document.getElementById('downloadProxyEnabled').checked;
+  const proxyUrl = document.getElementById('downloadProxyUrl').value.trim();
+  try { localStorage.setItem('download-proxy', JSON.stringify({ enabled, proxyUrl })); } catch { /* Storage may be disabled. */ }
+  document.getElementById('downloadProxyStatus').textContent = t(enabled ? 'proxy.pending' : 'proxy.off');
+}
+
+document.getElementById('downloadProxyEnabled').addEventListener('change', proxySelectionChanged);
+document.getElementById('downloadProxyUrl').addEventListener('input', proxySelectionChanged);
+document.getElementById('checkDownloadProxyBtn').addEventListener('click', async () => {
+  const button = document.getElementById('checkDownloadProxyBtn');
+  const status = document.getElementById('downloadProxyStatus');
+  const proxyUrl = document.getElementById('downloadProxyUrl').value.trim();
+  button.disabled = true;
+  status.textContent = t('proxy.checking');
+  try {
+    const result = await apiJson('/api/proxy/check', { method: 'POST', body: JSON.stringify({ proxyUrl }) });
+    if (proxyUrl === document.getElementById('downloadProxyUrl').value.trim()) status.textContent = t('proxy.ready', { ip: result.egressIp || '—' });
+  } catch (error) { status.textContent = error.message; }
+  finally { button.disabled = false; }
+});
+try {
+  const saved = JSON.parse(localStorage.getItem('download-proxy') || 'null');
+  if (saved) {
+    document.getElementById('downloadProxyEnabled').checked = saved.enabled === true;
+    if (typeof saved.proxyUrl === 'string') document.getElementById('downloadProxyUrl').value = saved.proxyUrl;
+  }
+} catch { /* Ignore unavailable or invalid local preferences. */ }
 
 function renderHealthBadge() {
   if (!state.healthData) return;
@@ -2480,6 +2510,8 @@ async function startSocialDownload() {
       method: 'POST',
       body: JSON.stringify({
         urlsText,
+        proxyEnabled: document.getElementById('downloadProxyEnabled').checked,
+        proxyUrl: document.getElementById('downloadProxyUrl').value.trim(),
         deviceId: state.deviceId,
         outputDir,
         mediaType: els.socialMediaType.value,
@@ -2941,6 +2973,8 @@ async function startVaultDownload() {
       method: 'POST',
       body: JSON.stringify({
         urlsText,
+        proxyEnabled: document.getElementById('downloadProxyEnabled').checked,
+        proxyUrl: document.getElementById('downloadProxyUrl').value.trim(),
         deviceId: state.deviceId,
         outputDir,
         mediaType: els.vaultMediaType.value,

@@ -954,3 +954,10 @@ h3 {
   width: 180px;
   max-width: 100%;
 }
+
+.proxy-card { margin-bottom: 18px; padding: 14px 18px; }
+.proxy-card summary { cursor: pointer; font-weight: 600; }
+.proxy-content { display: flex; flex-direction: column; gap: 12px; padding-top: 14px; }
+.proxy-content .btn { align-self: flex-start; }
+#downloadProxyUrl { flex: none; width: 100%; }
+.proxy-content a { color: var(--primary); font-size: 13px; }

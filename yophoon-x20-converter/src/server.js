@@ -1,3 +1,4 @@
+import { checkWarpProxy } from './downloadProxy.js';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import http from 'node:http';
@@ -321,10 +322,17 @@ async function handleApi(req, res, urlObj) {
     );
   }
 
+  if (req.method === 'POST' && pathname === '/api/proxy/check') {
+    const body = await readJsonBody(req);
+    return sendJson(res, 200, await checkWarpProxy(body));
+  }
+
   if (req.method === 'POST' && pathname === '/api/social/download') {
     const body = await readJsonBody(req);
     const job = await socialJobManager.startJob({
       urlsText: body.urlsText,
+      proxyEnabled: body.proxyEnabled === true,
+      proxyUrl: body.proxyUrl,
       deviceId: body.deviceId,
       outputDir: body.outputDir,
       mediaType: body.mediaType,
@@ -343,6 +351,8 @@ async function handleApi(req, res, urlObj) {
     const body = await readJsonBody(req);
     const job = await socialJobManager.startJob({
       urlsText: body.urlsText,
+      proxyEnabled: body.proxyEnabled === true,
+      proxyUrl: body.proxyUrl,
       deviceId: body.deviceId,
       outputDir: body.outputDir,
       mediaType: body.mediaType,

@@ -5,6 +5,9 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_DIR="$SCRIPT_DIR/yophoon-x20-converter"
 
+# WARP installer is kept separate for safe isolated checks.
+source "$SCRIPT_DIR/scripts/warp-setup.sh"
+
 if [ ! -d "$APP_DIR" ]; then
   echo "[ERROR] Khong tim thay thu muc du an: $APP_DIR"
   exit 1
@@ -368,6 +371,9 @@ if ! is_tool_working rclone version; then
   install_rclone
 fi
 is_tool_working rclone version && echo "rclone: $(rclone version 2>/dev/null | head -n 1)" || echo "[WARN] Chua co rclone trong PATH."
+
+# 2d. Install WARP on first launch; keep the app usable if installation is declined/fails.
+ensure_warp || echo "[WARN] Chua cai/hoan tat WARP. App van mo; tai qua WARP chi chay sau khi Kiem tra WARP thanh cong."
 
 # 3. Check & auto-install npm dependencies
 cd "$APP_DIR"

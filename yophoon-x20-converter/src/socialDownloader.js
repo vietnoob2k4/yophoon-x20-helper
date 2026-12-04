@@ -1,3 +1,4 @@
+import { normalizeDownloadProxy, downloadProxyEnv, checkWarpProxy } from './downloadProxy.js';
 import { execFile, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -214,6 +215,11 @@ export function buildYtDlpArgs(url, options = {}) {
     args.push('--max-downloads', String(maxItems));
   }
 
+  const proxy = normalizeDownloadProxy(options);
+  if (proxy) {
+    args.splice(args.indexOf('--ignore-errors'), 1);
+    args.push('--ignore-config', '--proxy', proxy);
+  }
   appendStaticCookieArgs(args, options, 'yt-dlp');
 
   args.push(url);
@@ -237,15 +243,17 @@ export function buildGalleryDlArgs(url, options = {}) {
     args.push('--filter', "extension not in ('mp4', 'webm', 'mov', 'm4v')");
   }
 
+  const proxy = normalizeDownloadProxy(options);
+  if (proxy) args.push('--config-ignore', '--proxy', proxy);
   appendStaticCookieArgs(args, options, 'gallery-dl');
 
   args.push(url);
   return args;
 }
 
-function runProcess(bin, args, onLine, signal) {
+function runProcess(bin, args, onLine, signal, proxyUrl) {
   return new Promise((resolve, reject) => {
-    const child = spawn(bin, args, { windowsHide: true });
+    const child = spawn(bin, args, { windowsHide: true, env: downloadProxyEnv(proxyUrl) });
     let stderrTail = '';
 
     const onAbort = () => {
@@ -318,6 +326,11 @@ function runProcess(bin, args, onLine, signal) {
  * Download media from one social URL using gallery-dl and/or yt-dlp.
  */
 export async function downloadSocialItem(item, options, onProgress = null, signal = null) {
+  const proxyUrl = normalizeDownloadProxy(options);
+  if (proxyUrl) {
+    onProgress?.({ tool: 'WARP', downloadedCount: 0, lastMessage: 'Đang kiểm tra đường tải qua WARP…' });
+    await checkWarpProxy(options, signal);
+  }
   const outputDir = await ensureDirectory(cleanPathInput(options.outputDir));
 
   const tooling = await checkSocialTooling();
@@ -423,7 +436,8 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
           });
         }
       },
-      signal
+      signal,
+      proxyUrl
     ).catch((error) => { downloadError = error; });
 
     if ((shouldConvertToJpg || autoX20) && downloadedImagePaths.size > 0) {

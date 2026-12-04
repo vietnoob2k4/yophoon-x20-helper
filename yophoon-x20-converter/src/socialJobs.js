@@ -1,3 +1,4 @@
+import { normalizeDownloadProxy } from './downloadProxy.js';
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import path from 'node:path';
@@ -14,6 +15,7 @@ class SocialJobManager {
   }
 
   async startJob(params) {
+    const proxyUrl = normalizeDownloadProxy(params);
     const parsedUrls = parseSocialUrls(params.urlsText || params.urls, {
       allowArchive: Boolean(params.allowArchive)
     });
@@ -41,6 +43,8 @@ class SocialJobManager {
       id: jobId,
       deviceId: params.deviceId === 'k8' ? 'k8' : 'x20',
       outputFolder: outputDir,
+      proxyEnabled: Boolean(proxyUrl),
+      proxyUrl,
       mediaType: params.mediaType || 'both',
       maxItems: Math.max(0, Number(params.maxItems) || 0),
       cookieMode: params.cookieMode || 'none',
@@ -115,6 +119,8 @@ class SocialJobManager {
           item,
           {
             outputDir: job.outputFolder,
+            proxyEnabled: job.proxyEnabled,
+            proxyUrl: job.proxyUrl,
             deviceId: job.deviceId,
             mediaType: job.mediaType,
             maxItems: job.maxItems,

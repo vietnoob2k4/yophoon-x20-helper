@@ -40,6 +40,21 @@
       </div>
     </header>
 
+    <details class="card proxy-card">
+      <summary data-i18n="proxy.title">Cloudflare WARP / Proxy cho lượt tải</summary>
+      <div class="proxy-content">
+        <label class="checkbox-item"><input id="downloadProxyEnabled" type="checkbox" /><span data-i18n="proxy.enable">Dùng WARP/proxy cho ảnh và video tải về</span></label>
+        <label class="field"><span class="field-label" data-i18n="proxy.address">Địa chỉ Local proxy của WARP</span>
+          <input id="downloadProxyUrl" class="text-input" type="url" value="http://127.0.0.1:40000" autocomplete="off" spellcheck="false" />
+        </label>
+        <button id="checkDownloadProxyBtn" type="button" class="btn btn-secondary" data-i18n="proxy.check">Kiểm tra WARP</button>
+        <p id="downloadProxyStatus" class="hint-text" role="status"></p>
+        <p class="hint-text" data-i18n="proxy.help">Cần cài và bật WARP ở chế độ Local proxy. Khi bật, mỗi lượt tải kiểm tra WARP trước; lỗi proxy sẽ dừng tải, không thử kết nối trực tiếp. Chỉ áp dụng cho các tab tải ảnh/video, từ lượt tiếp theo.</p>
+        <p class="hint-text" data-i18n="proxy.privacy">Đường hầm WARP giúp che website đích khỏi nhà mạng/Wi-Fi. Cloudflare và website nguồn vẫn có thể biết kết nối; URL vẫn xuất hiện trong ứng dụng và tên thư mục. Đây không phải chế độ ẩn danh.</p>
+        <a href="https://developers.cloudflare.com/warp-client/warp-modes/" target="_blank" rel="noopener noreferrer" data-i18n="proxy.docs">Hướng dẫn WARP Local proxy</a>
+      </div>
+    </details>
+
     <nav class="app-tabs" role="tablist" data-i18n-aria-label="tabs.aria" aria-label="Chức năng chính">
       <button type="button" class="app-tab-btn active" data-app-tab="video" role="tab" aria-selected="true" data-i18n="tabs.video">
         Chuyển đổi Video (MP4)
