@@ -12,6 +12,8 @@ Công cụ Node.js kèm giao diện web hỗ trợ máy nghe nhạc **Yophoon X2
 5. **Tab Tải IG / FB / X:** Tải ảnh và video hàng loạt từ nhiều link Instagram, Facebook hoặc X (hỗ trợ giới hạn số lượng và cookies đăng nhập từ trình duyệt / `cookies.txt`).
 6. **Tab Quét Ảnh / Video trùng:** Quét cả thư mục con để tìm ảnh và video trùng lặp chính xác theo nội dung (Size → Hash 64KB đầu/cuối → SHA-256), hiển thị thumbnail + đường dẫn đầy đủ, mở thư mục chứa và chọn xóa các bản thừa.
 
+Trong tab **Tải IG / FB / X**, bật **Chuyển ảnh và video tải về sang định dạng phù hợp với X20** để đổi ảnh sang JPG và video sang MP4 H.264/AAC, tối đa 800×480, 30fps. Video gốc được giữ, bản chuyển nằm trong `converted_x20` bên trong thư mục tải (giữ cấu trúc thư mục con và thêm số nếu trùng tên). Cần FFmpeg/FFprobe và thêm thời gian chuyển đổi. Bỏ chọn sẽ không tự chuyển video; ảnh không hỗ trợ X20 vẫn tự đổi JPG theo thiết lập hiện có.
+
 ## Chức năng ẩn (Vault — R34 / Pawchive)
 
 Ứng dụng có một tab ẩn mặc định không hiển thị trên thanh điều hướng (và tự ẩn lại khi tải lại trang):

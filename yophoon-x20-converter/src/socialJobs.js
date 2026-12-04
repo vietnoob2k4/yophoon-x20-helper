@@ -43,6 +43,7 @@ class SocialJobManager {
       id: jobId,
       deviceId: params.deviceId === 'k8' ? 'k8' : 'x20',
       outputFolder: outputDir,
+      convertForX20: params.convertForX20 === true,
       proxyEnabled: Boolean(proxyUrl),
       proxyUrl,
       mediaType: params.mediaType || 'both',
@@ -87,6 +88,7 @@ class SocialJobManager {
     return {
       id: job.id,
       outputFolder: job.outputFolder,
+      convertForX20: job.convertForX20,
       mediaType: job.mediaType,
       maxItems: job.maxItems,
       status: job.status,
@@ -128,6 +130,7 @@ class SocialJobManager {
             cookieBrowser: job.cookieBrowser,
             cookieFile: job.cookieFile,
             cookieText: job.cookieText,
+            convertForX20: job.convertForX20,
             convertToJpg: job.convertToJpg
           },
           (prog) => {

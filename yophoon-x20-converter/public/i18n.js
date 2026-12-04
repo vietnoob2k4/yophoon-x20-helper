@@ -287,6 +287,8 @@
       'comic.itemDone': 'Hoàn tất ({pages} trang • {size})',
 
       'social.step1Title': '1. Nhập link trang / bài viết Instagram, Facebook, X hoặc TikTok',
+      'social.convertForX20': 'Chuyển ảnh và video tải về sang định dạng phù hợp với X20',
+      'social.convertForX20Hint': 'Ảnh → JPG; video → MP4 H.264/AAC, tối đa 800×480, 30fps. Video gốc được giữ, bản chuyển lưu trong converted_x20. Cần FFmpeg/FFprobe; thời gian tải sẽ lâu hơn. Khi bỏ chọn, ảnh không hỗ trợ X20 vẫn tự đổi JPG như trước.',
       'social.step1Hint': 'Mỗi dòng 1 link (hỗ trợ profile, album, reel, video). Dùng <code>gallery-dl</code> & <code>yt-dlp</code>.',
       'social.toolingChecking': 'Đang kiểm tra yt-dlp / gallery-dl...',
       'social.toolingReady': 'yt-dlp & gallery-dl sẵn sàng',
@@ -688,6 +690,8 @@
       'comic.itemDone': 'Done ({pages} pages • {size})',
 
       'social.step1Title': '1. Enter Instagram, Facebook, X (Twitter), or TikTok URLs',
+      'social.convertForX20': 'Convert downloaded images and videos for X20',
+      'social.convertForX20Hint': 'Images → JPG; videos → MP4 H.264/AAC, up to 800×480, 30fps. Original videos are kept; converted copies go to converted_x20. Requires FFmpeg/FFprobe and extra time. With this off, unsupported X20 images are still converted to JPG as before.',
       'social.step1Hint': 'One URL per line (supports profiles, albums, reels, videos). Powered by <code>gallery-dl</code> & <code>yt-dlp</code>.',
       'social.toolingChecking': 'Checking yt-dlp / gallery-dl...',
       'social.toolingReady': 'yt-dlp & gallery-dl ready',
@@ -1089,6 +1093,8 @@
       'comic.itemDone': 'Готово ({pages} стр. • {size})',
 
       'social.step1Title': '1. Введите ссылки на Instagram, Facebook, X или TikTok',
+      'social.convertForX20': 'Преобразовать загруженные фото и видео для X20',
+      'social.convertForX20Hint': 'Фото → JPG; видео → MP4 H.264/AAC, до 800×480, 30 кадров/с. Оригиналы видео сохраняются, результат — в converted_x20. Нужны FFmpeg/FFprobe и дополнительное время. Без этой опции неподдерживаемые X20 фото по-прежнему преобразуются в JPG.',
       'social.step1Hint': 'По одной ссылке в строке (профили, альбомы, reels, видео). Использует <code>gallery-dl</code> и <code>yt-dlp</code>.',
       'social.toolingChecking': 'Проверка yt-dlp / gallery-dl...',
       'social.toolingReady': 'yt-dlp и gallery-dl готовы',
@@ -1300,7 +1306,7 @@
   function t(key, vars = {}) {
     const dict = TRANSLATIONS[currentLang] || TRANSLATIONS.vi;
     let template = dict[key] ?? TRANSLATIONS.vi[key] ?? key;
-    if (currentDevice === 'k8') {
+    if (currentDevice === 'k8' && !key.startsWith('social.convertForX20')) {
       if (key === 'comic.optimize800') template = dict['device.k8ComicBalanced'];
       else if (key === 'comic.optimize480') template = dict['device.k8ComicNative'];
       else template = template.replace(/Yophoon X20|Yophoon/g, 'Benjie K8').replace(/X20/g, 'K8');

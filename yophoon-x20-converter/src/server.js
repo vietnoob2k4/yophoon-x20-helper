@@ -342,6 +342,7 @@ async function handleApi(req, res, urlObj) {
       cookieFile: body.cookieFile,
       cookieText: body.cookieText,
       allowArchive: false,
+      convertForX20: body.convertForX20 === true,
       convertToJpg: Boolean(body.convertToJpg)
     });
     return sendJson(res, 202, job);

@@ -7,7 +7,9 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { IMAGE_EXTENSIONS, convertImageFileToJpg, ensureX20ImageFile, imageFileNeedsX20Conversion } from './imageCompatibility.js';
 export { convertImageFileToJpg } from './imageCompatibility.js';
-import { cleanPathInput, ensureDirectory } from './config.js';
+import { checkTooling } from './ffmpeg.js';
+import { convertDownloadedVideoToX20 } from './downloadCompatibility.js';
+import { VIDEO_EXTENSIONS, cleanPathInput, ensureDirectory } from './config.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -211,6 +213,8 @@ export function buildYtDlpArgs(url, options = {}) {
     path.join(outputDir, '%(uploader|unknown)s', '%(upload_date|00000000)s_%(id)s.%(ext)s')
   ];
 
+  if (options.convertForX20) args.push('--no-simulate', '--print', 'after_move:__X20_FILE__%(filepath)s');
+
   if (maxItems > 0) {
     args.push('--max-downloads', String(maxItems));
   }
@@ -333,6 +337,9 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
   }
   const outputDir = await ensureDirectory(cleanPathInput(options.outputDir));
 
+  if (options.convertForX20 && !(await checkTooling()).ready) {
+    throw new Error('Chuyển đổi cho X20 cần FFmpeg và FFprobe. Hãy cài lại công cụ hoặc bỏ chọn chuyển đổi.');
+  }
   const tooling = await checkSocialTooling();
   const mediaType = options.mediaType || SOCIAL_MEDIA_TYPES.BOTH;
 
@@ -394,9 +401,17 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
 
   let downloadedCount = 0;
   let lastMessage = '';
-  const autoX20 = options.deviceId !== 'k8';
-  const shouldConvertToJpg = Boolean(options.convertToJpg) || item.platform === 'imhentai';
+  const autoX20 = options.convertForX20 || options.deviceId !== 'k8';
+  const shouldConvertToJpg = Boolean(options.convertForX20) || Boolean(options.convertToJpg) || item.platform === 'imhentai';
   const downloadedImagePaths = new Set();
+  const downloadedVideoPaths = new Set();
+  const collectVideo = (rawPath) => {
+    const file = path.resolve(outputDir, rawPath);
+    const relative = path.relative(outputDir, file);
+    if (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative) && VIDEO_EXTENSIONS.has(path.extname(file).toLowerCase())) {
+      downloadedVideoPaths.add(file);
+    }
+  };
 
   let downloadError = null;
   try {
@@ -409,6 +424,7 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
           // gallery-dl prints each saved file path on stdout (prefixed with "# " if skipped)
           if (stream === 'stdout' && !line.startsWith('[')) {
             downloadedCount += 1;
+            if (options.convertForX20) collectVideo(line.startsWith('# ') ? line.slice(2).trim() : line);
             if (shouldConvertToJpg || autoX20) {
               const rawPath = line.startsWith('# ') ? line.slice(2).trim() : line;
               if (rawPath) {
@@ -424,7 +440,11 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
             }
           }
         } else if (toolName === 'yt-dlp') {
-          if (line.includes('[download] Destination:') || line.includes('has already been downloaded')) {
+          if (options.convertForX20 && stream === 'stdout' && line.startsWith('__X20_FILE__')) {
+            collectVideo(line.slice('__X20_FILE__'.length));
+            downloadedCount += 1;
+          }
+          if (!options.convertForX20 && (line.includes('[download] Destination:') || line.includes('has already been downloaded'))) {
             downloadedCount += 1;
           }
         }
@@ -478,6 +498,26 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
       }
       if (conversionErrors.length) throw new Error(`Không chuyển được ảnh sang JPG: ${conversionErrors.join('; ')}`);
     }
+    if (options.convertForX20) {
+      const errors = [];
+      for (const filePath of downloadedVideoPaths) {
+        signal?.throwIfAborted();
+        try {
+          const outputPath = await convertDownloadedVideoToX20(filePath, outputDir, {
+            signal,
+            onProgress: ({ percent }) => onProgress?.({ tool: 'FFmpeg', downloadedCount,
+              lastMessage: `Chuyển video X20 ${percent}%: ${path.basename(filePath)}`.slice(0, 140) })
+          });
+          onProgress?.({ tool: 'FFmpeg', downloadedCount,
+            lastMessage: `Đã chuyển X20: ${path.basename(outputPath)}`.slice(0, 140) });
+        } catch (error) {
+          if (signal?.aborted) throw error;
+          errors.push(`${path.basename(filePath)}: ${error.message}`);
+        }
+      }
+      if (errors.length) throw new Error(`Không chuyển được video cho X20: ${errors.join('; ')}`);
+    }
+    signal?.throwIfAborted();
     if (downloadError) throw downloadError;
   } finally {
     if (tempCookieFile) {
