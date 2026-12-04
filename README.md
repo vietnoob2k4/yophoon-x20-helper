@@ -46,7 +46,13 @@ Chế độ này luôn giữ file gốc và áp dụng cả với AMV đã tươ
 
 ## Cách chạy
 
-### Khởi chạy nhanh (tự động cài đặt môi trường)
+### Windows: nhấp đúp để chạy
+
+Giải nén **toàn bộ** thư mục dự án, rồi nhấp đúp **`start-windows.bat`**. Không cần mở CMD, nhập lệnh hoặc cài Git Bash. File này gọi PowerShell có sẵn trên Windows, kiểm tra/cài Node.js và thư viện npm, kiểm tra các công cụ FFmpeg, yt-dlp, gallery-dl, rclone, WARP rồi tự mở trình duyệt. Lần đầu cần Internet; Windows hoặc trình cài có thể yêu cầu quyền quản trị/xác nhận điều khoản.
+
+Giữ cửa sổ launcher mở khi dùng ứng dụng; đóng cửa sổ hoặc nhấn Ctrl+C để dừng server. Nếu lỗi, cửa sổ giữ lại thông báo. Nếu Windows chưa có `winget`, cài **App Installer** từ Microsoft Store rồi nhấp đúp lại. Các công cụ tùy chọn không cài được sẽ có cảnh báo; ứng dụng vẫn mở nếu Node.js và thư viện chính sẵn sàng. Launcher không đổi execution policy hệ thống, chỉ áp dụng cho tiến trình khởi chạy hiện tại.
+
+### Linux/macOS và Git Bash: khởi chạy nhanh (tự động cài đặt môi trường)
 
 Chạy script `start.sh` ở thư mục gốc để tự động kiểm tra/cài đặt Node.js, FFmpeg, thư viện npm và mở ứng dụng (hỗ trợ Linux, macOS, WSL, Windows Git Bash):
 
