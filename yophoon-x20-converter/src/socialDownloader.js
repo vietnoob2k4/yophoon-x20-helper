@@ -10,7 +10,7 @@ export { convertImageFileToJpg } from './imageCompatibility.js';
 import { checkTooling } from './ffmpeg.js';
 import { convertDownloadedVideoToX20 } from './downloadCompatibility.js';
 import { VIDEO_EXTENSIONS, cleanPathInput, ensureDirectory } from './config.js';
-import { isNetscapeCookiesText } from './httpClient.js';
+import { cookieTextToNetscapeContent, isNetscapeCookiesText } from './httpClient.js';
 export { isNetscapeCookiesText } from './httpClient.js';
 import { downloadInstagramBulk } from './instagramDownloader.js';
 import { detectMangaSitePlatform, downloadMangaSiteItem } from './mangaSiteDownloader.js';
@@ -347,17 +347,21 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
   const tooling = await checkSocialTooling();
   const mediaType = options.mediaType || SOCIAL_MEDIA_TYPES.BOTH;
 
-  // If user pasted Netscape cookies.txt content, write to a secure temp file and clean up afterwards
+  // Convert any pasted cookies (Netscape, Cookie header string, or bare X auth_token) into a temp Netscape file
+  // so gallery-dl extractors (e.g. X/Twitter) read them into extractor.cookies properly.
   let tempCookieFile = null;
   let effectiveOptions = options;
-  if (options.cookieMode === 'paste' && options.cookieText && isNetscapeCookiesText(options.cookieText)) {
-    tempCookieFile = path.join(os.tmpdir(), `yophoon-cookies-${crypto.randomUUID()}.txt`);
-    await fs.writeFile(tempCookieFile, String(options.cookieText), { encoding: 'utf8', mode: 0o600 });
-    effectiveOptions = {
-      ...options,
-      cookieMode: 'file',
-      cookieFile: tempCookieFile
-    };
+  if (options.cookieMode === 'paste' && options.cookieText) {
+    const netscapeContent = cookieTextToNetscapeContent(options.cookieText, item.url, item.platform);
+    if (netscapeContent) {
+      tempCookieFile = path.join(os.tmpdir(), `yophoon-cookies-${crypto.randomUUID()}.txt`);
+      await fs.writeFile(tempCookieFile, netscapeContent, { encoding: 'utf8', mode: 0o600 });
+      effectiveOptions = {
+        ...options,
+        cookieMode: 'file',
+        cookieFile: tempCookieFile
+      };
+    }
   }
 
   let bin;

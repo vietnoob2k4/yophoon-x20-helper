@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { promisify } from 'node:util';
+import { cookieTextToNetscapeContent } from '../src/httpClient.js';
 import { createAppServer } from '../src/server.js';
 import {
   buildGalleryDlArgs,
@@ -198,5 +199,18 @@ test('convertImageFileToJpg converts webp, png, and jpeg to jpg without overwrit
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
+});
+
+test('cookieTextToNetscapeContent converts raw Cookie header and bare X auth_token to Netscape format', () => {
+  const bareHex = 'a'.repeat(40);
+  const netscapeFromBare = cookieTextToNetscapeContent(bareHex, 'https://x.com/user1', 'x');
+  assert.match(netscapeFromBare, /^# Netscape HTTP Cookie File/m);
+  assert.match(netscapeFromBare, new RegExp(`\\.x\\.com\\tTRUE\\t/\\tTRUE\\t2147483647\\tauth_token\\t${bareHex}`));
+  assert.match(netscapeFromBare, new RegExp(`\\.twitter\\.com\\tTRUE\\t/\\tTRUE\\t2147483647\\tauth_token\\t${bareHex}`));
+
+  const headerStr = 'Cookie: auth_token=tok123; ct0=csrf456';
+  const netscapeFromHeader = cookieTextToNetscapeContent(headerStr, 'https://x.com/user1', 'x');
+  assert.match(netscapeFromHeader, /\.x\.com\tTRUE\t\/\tTRUE\t2147483647\tauth_token\ttok123/);
+  assert.match(netscapeFromHeader, /\.x\.com\tTRUE\t\/\tTRUE\t2147483647\tct0\tcsrf456/);
 });
 

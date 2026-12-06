@@ -43,6 +43,55 @@ export function parseNetscapeCookiesForUrl(rawText, targetUrl) {
   return pairs.join('; ');
 }
 
+export function cookieTextToNetscapeContent(rawText, targetUrl, platform = '') {
+  const text = String(rawText || '').trim();
+  if (!text) return '';
+  if (isNetscapeCookiesText(text)) {
+    return text;
+  }
+
+  let normalized = text.replace(/^cookie:\s*/i, '').replace(/[\r\n]+/g, '; ').trim();
+  if (!normalized) return '';
+
+  // Allow pasting a bare X/Twitter auth_token hex value directly
+  if (platform === 'x' && !normalized.includes('=') && /^[0-9a-f]{32,64}$/i.test(normalized)) {
+    normalized = `auth_token=${normalized}`;
+  }
+
+  const pairs = [];
+  for (const part of normalized.split(';')) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const eqIdx = trimmed.indexOf('=');
+    if (eqIdx <= 0) continue;
+    const name = trimmed.slice(0, eqIdx).trim();
+    const value = trimmed.slice(eqIdx + 1).trim();
+    if (name) pairs.push([name, value]);
+  }
+  if (pairs.length === 0) return '';
+
+  let domains = [];
+  try {
+    const host = new URL(targetUrl).hostname.toLowerCase().replace(/^www\./, '');
+    if (host === 'x.com' || host.endsWith('.x.com') || host === 'twitter.com' || host.endsWith('.twitter.com')) {
+      domains = ['.x.com', '.twitter.com'];
+    } else if (host) {
+      domains = [`.${host}`];
+    }
+  } catch {
+    domains = [];
+  }
+  if (domains.length === 0) return '';
+
+  const lines = ['# Netscape HTTP Cookie File'];
+  for (const domain of domains) {
+    for (const [name, value] of pairs) {
+      lines.push(`${domain}\tTRUE\t/\tTRUE\t2147483647\t${name}\t${value}`);
+    }
+  }
+  return `${lines.join('\n')}\n`;
+}
+
 export async function buildCookieHeaderFromOptions(options, targetUrl) {
   if (!options) return '';
   if (options.cookieMode === 'file' && options.cookieFile) {
