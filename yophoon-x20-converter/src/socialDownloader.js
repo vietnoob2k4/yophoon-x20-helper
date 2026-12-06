@@ -10,6 +10,9 @@ export { convertImageFileToJpg } from './imageCompatibility.js';
 import { checkTooling } from './ffmpeg.js';
 import { convertDownloadedVideoToX20 } from './downloadCompatibility.js';
 import { VIDEO_EXTENSIONS, cleanPathInput, ensureDirectory } from './config.js';
+import { isNetscapeCookiesText } from './httpClient.js';
+export { isNetscapeCookiesText } from './httpClient.js';
+import { downloadInstagramBulk } from './instagramDownloader.js';
 import { detectMangaSitePlatform, downloadMangaSiteItem } from './mangaSiteDownloader.js';
 
 const execFileAsync = promisify(execFile);
@@ -172,18 +175,6 @@ export async function checkSocialTooling() {
     ytDlp,
     galleryDl
   };
-}
-
-export function isNetscapeCookiesText(rawText) {
-  const text = String(rawText || '').trim();
-  if (!text) return false;
-  if (/^#\s*(Netscape|HTTP)\s+Cookie\s+File/im.test(text)) return true;
-  // Check for Netscape 7-column tab-separated line
-  return text.split(/\r?\n/).some((line) => {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) return false;
-    return trimmed.split('\t').length >= 7;
-  });
 }
 
 function appendStaticCookieArgs(args, options, toolName) {
@@ -472,6 +463,28 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
       signal,
       proxyUrl
     ).catch((error) => { downloadError = error; });
+
+    if (
+      downloadError &&
+      item.platform === 'instagram' &&
+      downloadedCount === 0 &&
+      !signal?.aborted
+    ) {
+      const fbResult = await downloadInstagramBulk(item, {
+        ...effectiveOptions,
+        outputDir,
+        proxyUrl,
+        mediaType,
+        maxItems: Number(options.maxItems) || 0,
+        downloadedImagePaths,
+        downloadedVideoPaths,
+        onProgress,
+        signal
+      });
+      downloadError = null;
+      toolName = fbResult.tool;
+      downloadedCount = fbResult.downloadedCount;
+    }
 
     if ((shouldConvertToJpg || autoX20) && downloadedImagePaths.size > 0) {
       const usedTargets = new Set();

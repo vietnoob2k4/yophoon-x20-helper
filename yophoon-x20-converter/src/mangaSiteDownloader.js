@@ -1,15 +1,9 @@
-import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import { ensureDirectory, sanitizeFilenameStem } from './config.js';
+import { buildCookieHeaderFromOptions, decodeHtmlEntities, httpRequest } from './httpClient.js';
 import { convertImageFileToJpg, detectImageExtension } from './imageCompatibility.js';
-import { isNetscapeCookiesText } from './socialDownloader.js';
 
-const execFileAsync = promisify(execFile);
-const CURL_BIN = process.env.CURL_PATH || 'curl';
-const DEFAULT_USER_AGENT =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const VIHENTAI_MIRROR_ORIGIN = 'https://vi-hentai.pro';
 const VIHENTAI_DEFAULT_GATE_PASSWORD = '5';
 const BASE_PACKER_CHARSET = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ+/';
@@ -39,20 +33,6 @@ export function detectMangaSitePlatform(rawUrl) {
   return null;
 }
 
-function decodeHtmlEntities(text) {
-  return String(text || '')
-    .replace(/&quot;/g, '"')
-    .replace(/&#34;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&#(\d+);/g, (_, num) => String.fromCharCode(Number(num)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
-}
-
 function stripTags(html) {
   return decodeHtmlEntities(String(html || '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
 }
@@ -66,155 +46,6 @@ function getAttr(attrsStr, name) {
 function sanitizeFolderName(name, fallback = 'manga') {
   const stem = sanitizeFilenameStem(name);
   return (stem || fallback).slice(0, 100);
-}
-
-function parseNetscapeCookiesForUrl(rawText, targetUrl) {
-  let host = '';
-  try {
-    host = new URL(targetUrl).hostname.toLowerCase();
-  } catch {
-    return '';
-  }
-  const pairs = [];
-  for (const line of String(rawText || '').split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
-    const cols = trimmed.split('\t');
-    if (cols.length < 7) continue;
-    const domain = cols[0].trim().toLowerCase().replace(/^\./, '');
-    const name = cols[5].trim();
-    const value = cols[6].trim();
-    if (!name) continue;
-    if (!domain || host === domain || host.endsWith(`.${domain}`)) {
-      pairs.push(`${name}=${value}`);
-    }
-  }
-  return pairs.join('; ');
-}
-
-async function buildCookieHeaderFromOptions(options, targetUrl) {
-  if (!options) return '';
-  if (options.cookieMode === 'file' && options.cookieFile) {
-    const raw = await fs.readFile(path.resolve(options.cookieFile), 'utf8').catch(() => '');
-    return parseNetscapeCookiesForUrl(raw, targetUrl);
-  }
-  if (options.cookieMode === 'paste' && options.cookieText) {
-    const text = String(options.cookieText).trim();
-    if (!text) return '';
-    if (isNetscapeCookiesText(text)) {
-      return parseNetscapeCookiesForUrl(text, targetUrl);
-    }
-    return text.replace(/^cookie:\s*/i, '').replace(/[\r\n]+/g, '; ').trim();
-  }
-  return '';
-}
-
-async function curlRequest(url, { proxyUrl, headers = {}, method = 'GET', body = null, responseType = 'text', signal = null } = {}) {
-  const args = [
-    '--silent',
-    '--show-error',
-    '--location',
-    '--max-time',
-    '45',
-    '--connect-timeout',
-    '15',
-    '--compressed'
-  ];
-
-  if (proxyUrl) {
-    args.push('--proxy', proxyUrl, '--noproxy', '');
-  }
-
-  args.push('-X', method);
-  for (const [key, val] of Object.entries(headers)) {
-    if (val !== undefined && val !== null && val !== '') {
-      args.push('-H', `${key}: ${val}`);
-    }
-  }
-
-  if (body !== null && body !== undefined) {
-    args.push('--data-raw', typeof body === 'string' ? body : JSON.stringify(body));
-  }
-
-  const marker = '__YOPHOON_STATUS__';
-  args.push('-w', `\n${marker}%{http_code}`, url);
-
-  const { stdout } = await execFileAsync(CURL_BIN, args, {
-    encoding: 'buffer',
-    maxBuffer: 50 * 1024 * 1024,
-    windowsHide: true,
-    ...(signal ? { signal } : {})
-  });
-
-  const markerBuf = Buffer.from(`\n${marker}`);
-  const idx = stdout.lastIndexOf(markerBuf);
-  let statusCode = 200;
-  let bodyBuf = stdout;
-  if (idx !== -1) {
-    const statusStr = stdout.subarray(idx + markerBuf.length).toString('utf8').trim();
-    statusCode = Number(statusStr) || 200;
-    bodyBuf = stdout.subarray(0, idx);
-  }
-
-  if (statusCode < 200 || statusCode >= 300) {
-    throw new Error(`HTTP ${statusCode} khi tải ${url}`);
-  }
-
-  return {
-    status: statusCode,
-    url,
-    buffer: bodyBuf,
-    text: responseType === 'text' ? bodyBuf.toString('utf8') : null
-  };
-}
-
-async function httpRequest(url, { proxyUrl = null, headers = {}, method = 'GET', body = null, responseType = 'text', signal = null, timeoutMs = 45000 } = {}) {
-  const mergedHeaders = {
-    'User-Agent': DEFAULT_USER_AGENT,
-    Accept: responseType === 'buffer' ? 'image/*,*/*;q=0.8' : 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
-    ...headers
-  };
-
-  if (proxyUrl) {
-    return curlRequest(url, { proxyUrl, headers: mergedHeaders, method, body, responseType, signal });
-  }
-
-  const timeoutController = new AbortController();
-  const timer = setTimeout(() => timeoutController.abort(new Error(`Quá thời gian chờ (${timeoutMs}ms)`)), timeoutMs);
-  const onParentAbort = () => timeoutController.abort(signal.reason || new Error('Đã hủy bởi người dùng'));
-  if (signal) {
-    if (signal.aborted) {
-      clearTimeout(timer);
-      throw signal.reason || new Error('Đã hủy bởi người dùng');
-    }
-    signal.addEventListener('abort', onParentAbort, { once: true });
-  }
-
-  try {
-    const res = await fetch(url, {
-      method,
-      headers: mergedHeaders,
-      body: body !== null && body !== undefined ? (typeof body === 'string' ? body : JSON.stringify(body)) : undefined,
-      signal: timeoutController.signal,
-      redirect: 'follow'
-    });
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status} khi tải ${url}`);
-    }
-    const setCookies = typeof res.headers.getSetCookie === 'function' ? res.headers.getSetCookie() : [];
-    const arrBuf = await res.arrayBuffer();
-    const buffer = Buffer.from(arrBuf);
-    return {
-      status: res.status,
-      url: res.url || url,
-      setCookies,
-      buffer,
-      text: responseType === 'text' ? buffer.toString('utf8') : null
-    };
-  } finally {
-    clearTimeout(timer);
-    if (signal) signal.removeEventListener('abort', onParentAbort);
-  }
 }
 
 /**
