@@ -10,6 +10,7 @@ export { convertImageFileToJpg } from './imageCompatibility.js';
 import { checkTooling } from './ffmpeg.js';
 import { convertDownloadedVideoToX20 } from './downloadCompatibility.js';
 import { VIDEO_EXTENSIONS, cleanPathInput, ensureDirectory } from './config.js';
+import { detectMangaSitePlatform, downloadMangaSiteItem } from './mangaSiteDownloader.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -62,13 +63,21 @@ export function detectSocialPlatform(rawUrl) {
   if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) {
     return 'tiktok';
   }
+  if (detectMangaSitePlatform(rawUrl) === 'nhattruyenqq') {
+    return 'nhattruyenqq';
+  }
   return null;
 }
 
 /**
- * Detect supported archive/booru platform (r34, pawchive) from a URL.
+ * Detect supported archive/booru/manga platform from a URL.
  */
 export function detectArchivePlatform(rawUrl) {
+  const mangaPlatform = detectMangaSitePlatform(rawUrl);
+  if (mangaPlatform) {
+    return mangaPlatform;
+  }
+
   let parsed;
   try {
     parsed = new URL(String(rawUrl || '').trim());
@@ -131,7 +140,7 @@ export function parseSocialUrls(rawText, options = {}) {
       throw new Error(
         allowArchive
           ? `URL không được hỗ trợ: ${line}`
-          : `URL không được hỗ trợ (chỉ hỗ trợ Instagram, Facebook, X/Twitter, TikTok): ${line}`
+          : `URL không được hỗ trợ (chỉ hỗ trợ Instagram, Facebook, X/Twitter, TikTok, NhatTruyenQQ): ${line}`
       );
     }
     unique.push({ url: line, platform });
@@ -336,6 +345,10 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
     await checkWarpProxy(options, signal);
   }
   const outputDir = await ensureDirectory(cleanPathInput(options.outputDir));
+
+  if (item.platform === 'vihentai' || item.platform === 'nhattruyenqq') {
+    return downloadMangaSiteItem(item, { ...options, outputDir, proxyUrl }, onProgress, signal);
+  }
 
   if (options.convertForX20 && !(await checkTooling()).ready) {
     throw new Error('Chuyển đổi cho X20 cần FFmpeg và FFprobe. Hãy cài lại công cụ hoặc bỏ chọn chuyển đổi.');
