@@ -10,6 +10,10 @@ export { convertImageFileToJpg } from './imageCompatibility.js';
 import { checkTooling } from './ffmpeg.js';
 import { convertDownloadedVideoToX20 } from './downloadCompatibility.js';
 import { VIDEO_EXTENSIONS, cleanPathInput, ensureDirectory } from './config.js';
+import { cookieTextToNetscapeContent, isNetscapeCookiesText } from './httpClient.js';
+export { isNetscapeCookiesText } from './httpClient.js';
+import { downloadInstagramBulk } from './instagramDownloader.js';
+import { detectMangaSitePlatform, downloadMangaSiteItem } from './mangaSiteDownloader.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -62,13 +66,21 @@ export function detectSocialPlatform(rawUrl) {
   if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) {
     return 'tiktok';
   }
+  if (detectMangaSitePlatform(rawUrl) === 'nhattruyenqq') {
+    return 'nhattruyenqq';
+  }
   return null;
 }
 
 /**
- * Detect supported archive/booru platform (r34, pawchive) from a URL.
+ * Detect supported archive/booru/manga platform from a URL.
  */
 export function detectArchivePlatform(rawUrl) {
+  const mangaPlatform = detectMangaSitePlatform(rawUrl);
+  if (mangaPlatform) {
+    return mangaPlatform;
+  }
+
   let parsed;
   try {
     parsed = new URL(String(rawUrl || '').trim());
@@ -131,7 +143,7 @@ export function parseSocialUrls(rawText, options = {}) {
       throw new Error(
         allowArchive
           ? `URL không được hỗ trợ: ${line}`
-          : `URL không được hỗ trợ (chỉ hỗ trợ Instagram, Facebook, X/Twitter, TikTok): ${line}`
+          : `URL không được hỗ trợ (chỉ hỗ trợ Instagram, Facebook, X/Twitter, TikTok, NhatTruyenQQ): ${line}`
       );
     }
     unique.push({ url: line, platform });
@@ -163,18 +175,6 @@ export async function checkSocialTooling() {
     ytDlp,
     galleryDl
   };
-}
-
-export function isNetscapeCookiesText(rawText) {
-  const text = String(rawText || '').trim();
-  if (!text) return false;
-  if (/^#\s*(Netscape|HTTP)\s+Cookie\s+File/im.test(text)) return true;
-  // Check for Netscape 7-column tab-separated line
-  return text.split(/\r?\n/).some((line) => {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) return false;
-    return trimmed.split('\t').length >= 7;
-  });
 }
 
 function appendStaticCookieArgs(args, options, toolName) {
@@ -337,23 +337,31 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
   }
   const outputDir = await ensureDirectory(cleanPathInput(options.outputDir));
 
+  if (item.platform === 'vihentai' || item.platform === 'nhattruyenqq') {
+    return downloadMangaSiteItem(item, { ...options, outputDir, proxyUrl }, onProgress, signal);
+  }
+
   if (options.convertForX20 && !(await checkTooling()).ready) {
     throw new Error('Chuyển đổi cho X20 cần FFmpeg và FFprobe. Hãy cài lại công cụ hoặc bỏ chọn chuyển đổi.');
   }
   const tooling = await checkSocialTooling();
   const mediaType = options.mediaType || SOCIAL_MEDIA_TYPES.BOTH;
 
-  // If user pasted Netscape cookies.txt content, write to a secure temp file and clean up afterwards
+  // Convert any pasted cookies (Netscape, Cookie header string, or bare X auth_token) into a temp Netscape file
+  // so gallery-dl extractors (e.g. X/Twitter) read them into extractor.cookies properly.
   let tempCookieFile = null;
   let effectiveOptions = options;
-  if (options.cookieMode === 'paste' && options.cookieText && isNetscapeCookiesText(options.cookieText)) {
-    tempCookieFile = path.join(os.tmpdir(), `yophoon-cookies-${crypto.randomUUID()}.txt`);
-    await fs.writeFile(tempCookieFile, String(options.cookieText), { encoding: 'utf8', mode: 0o600 });
-    effectiveOptions = {
-      ...options,
-      cookieMode: 'file',
-      cookieFile: tempCookieFile
-    };
+  if (options.cookieMode === 'paste' && options.cookieText) {
+    const netscapeContent = cookieTextToNetscapeContent(options.cookieText, item.url, item.platform);
+    if (netscapeContent) {
+      tempCookieFile = path.join(os.tmpdir(), `yophoon-cookies-${crypto.randomUUID()}.txt`);
+      await fs.writeFile(tempCookieFile, netscapeContent, { encoding: 'utf8', mode: 0o600 });
+      effectiveOptions = {
+        ...options,
+        cookieMode: 'file',
+        cookieFile: tempCookieFile
+      };
+    }
   }
 
   let bin;
@@ -459,6 +467,28 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
       signal,
       proxyUrl
     ).catch((error) => { downloadError = error; });
+
+    if (
+      downloadError &&
+      item.platform === 'instagram' &&
+      downloadedCount === 0 &&
+      !signal?.aborted
+    ) {
+      const fbResult = await downloadInstagramBulk(item, {
+        ...effectiveOptions,
+        outputDir,
+        proxyUrl,
+        mediaType,
+        maxItems: Number(options.maxItems) || 0,
+        downloadedImagePaths,
+        downloadedVideoPaths,
+        onProgress,
+        signal
+      });
+      downloadError = null;
+      toolName = fbResult.tool;
+      downloadedCount = fbResult.downloadedCount;
+    }
 
     if ((shouldConvertToJpg || autoX20) && downloadedImagePaths.size > 0) {
       const usedTargets = new Set();
