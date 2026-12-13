@@ -14,6 +14,7 @@ import { cookieTextToNetscapeContent, isNetscapeCookiesText } from './httpClient
 export { isNetscapeCookiesText } from './httpClient.js';
 import { downloadInstagramBulk } from './instagramDownloader.js';
 import { detectMangaSitePlatform, downloadMangaSiteItem } from './mangaSiteDownloader.js';
+import { detectTelegramPlatform, downloadTelegramItem } from './telegramDownloader.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -68,6 +69,9 @@ export function detectSocialPlatform(rawUrl) {
   }
   if (detectMangaSitePlatform(rawUrl) === 'nhattruyenqq') {
     return 'nhattruyenqq';
+  }
+  if (detectTelegramPlatform(rawUrl)) {
+    return 'telegram';
   }
   return null;
 }
@@ -143,7 +147,7 @@ export function parseSocialUrls(rawText, options = {}) {
       throw new Error(
         allowArchive
           ? `URL không được hỗ trợ: ${line}`
-          : `URL không được hỗ trợ (chỉ hỗ trợ Instagram, Facebook, X/Twitter, TikTok, NhatTruyenQQ): ${line}`
+          : `URL không được hỗ trợ (chỉ hỗ trợ Instagram, Facebook, X/Twitter, TikTok, Telegram, NhatTruyenQQ): ${line}`
       );
     }
     unique.push({ url: line, platform });
@@ -344,14 +348,14 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
   if (options.convertForX20 && !(await checkTooling()).ready) {
     throw new Error('Chuyển đổi cho X20 cần FFmpeg và FFprobe. Hãy cài lại công cụ hoặc bỏ chọn chuyển đổi.');
   }
-  const tooling = await checkSocialTooling();
   const mediaType = options.mediaType || SOCIAL_MEDIA_TYPES.BOTH;
+  const isTelegram = item.platform === 'telegram';
 
   // Convert any pasted cookies (Netscape, Cookie header string, or bare X auth_token) into a temp Netscape file
   // so gallery-dl extractors (e.g. X/Twitter) read them into extractor.cookies properly.
   let tempCookieFile = null;
   let effectiveOptions = options;
-  if (options.cookieMode === 'paste' && options.cookieText) {
+  if (!isTelegram && options.cookieMode === 'paste' && options.cookieText) {
     const netscapeContent = cookieTextToNetscapeContent(options.cookieText, item.url, item.platform);
     if (netscapeContent) {
       tempCookieFile = path.join(os.tmpdir(), `yophoon-cookies-${crypto.randomUUID()}.txt`);
@@ -364,46 +368,49 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
     }
   }
 
-  let bin;
-  let args;
-  let toolName;
+  let bin = null;
+  let args = null;
+  let toolName = isTelegram ? 'telegram-web' : '';
 
-  if (mediaType === SOCIAL_MEDIA_TYPES.VIDEO) {
-    if (!tooling.ytDlp.available) {
-      if (tempCookieFile) await fs.unlink(tempCookieFile).catch(() => {});
-      throw new Error('Chưa cài đặt yt-dlp. Vui lòng cài yt-dlp (hoặc chạy lại ./start.sh).');
-    }
-    toolName = 'yt-dlp';
-    bin = YTDLP_BIN;
-    args = buildYtDlpArgs(item.url, effectiveOptions);
-  } else if (mediaType === SOCIAL_MEDIA_TYPES.IMAGE) {
-    if (!tooling.galleryDl.available) {
-      if (tempCookieFile) await fs.unlink(tempCookieFile).catch(() => {});
-      throw new Error('Chưa cài đặt gallery-dl. Vui lòng cài gallery-dl (hoặc chạy lại ./start.sh).');
-    }
-    toolName = 'gallery-dl';
-    bin = GALLERYDL_BIN;
-    args = buildGalleryDlArgs(item.url, effectiveOptions);
-  } else {
-    // BOTH: for TikTok prefer yt-dlp (profiles/videos); for IG/FB/X prefer gallery-dl (images + videos)
-    const preferYtDlp = item.platform === 'tiktok';
-    if (preferYtDlp && tooling.ytDlp.available) {
+  if (!isTelegram) {
+    const tooling = await checkSocialTooling();
+    if (mediaType === SOCIAL_MEDIA_TYPES.VIDEO) {
+      if (!tooling.ytDlp.available) {
+        if (tempCookieFile) await fs.unlink(tempCookieFile).catch(() => {});
+        throw new Error('Chưa cài đặt yt-dlp. Vui lòng cài yt-dlp (hoặc chạy lại ./start.sh).');
+      }
       toolName = 'yt-dlp';
       bin = YTDLP_BIN;
       args = buildYtDlpArgs(item.url, effectiveOptions);
-    } else if (tooling.galleryDl.available) {
+    } else if (mediaType === SOCIAL_MEDIA_TYPES.IMAGE) {
+      if (!tooling.galleryDl.available) {
+        if (tempCookieFile) await fs.unlink(tempCookieFile).catch(() => {});
+        throw new Error('Chưa cài đặt gallery-dl. Vui lòng cài gallery-dl (hoặc chạy lại ./start.sh).');
+      }
       toolName = 'gallery-dl';
       bin = GALLERYDL_BIN;
       args = buildGalleryDlArgs(item.url, effectiveOptions);
-    } else if (tooling.ytDlp.available) {
-      toolName = 'yt-dlp';
-      bin = YTDLP_BIN;
-      args = buildYtDlpArgs(item.url, effectiveOptions);
     } else {
-      if (tempCookieFile) await fs.unlink(tempCookieFile).catch(() => {});
-      throw new Error(
-        'Chưa cài đặt gallery-dl hoặc yt-dlp. Vui lòng cài đặt (hoặc chạy lại ./start.sh).'
-      );
+      // BOTH: for TikTok prefer yt-dlp (profiles/videos); for IG/FB/X prefer gallery-dl (images + videos)
+      const preferYtDlp = item.platform === 'tiktok';
+      if (preferYtDlp && tooling.ytDlp.available) {
+        toolName = 'yt-dlp';
+        bin = YTDLP_BIN;
+        args = buildYtDlpArgs(item.url, effectiveOptions);
+      } else if (tooling.galleryDl.available) {
+        toolName = 'gallery-dl';
+        bin = GALLERYDL_BIN;
+        args = buildGalleryDlArgs(item.url, effectiveOptions);
+      } else if (tooling.ytDlp.available) {
+        toolName = 'yt-dlp';
+        bin = YTDLP_BIN;
+        args = buildYtDlpArgs(item.url, effectiveOptions);
+      } else {
+        if (tempCookieFile) await fs.unlink(tempCookieFile).catch(() => {});
+        throw new Error(
+          'Chưa cài đặt gallery-dl hoặc yt-dlp. Vui lòng cài đặt (hoặc chạy lại ./start.sh).'
+        );
+      }
     }
   }
 
@@ -423,50 +430,65 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
 
   let downloadError = null;
   try {
-    await runProcess(
-      bin,
-      args,
-      (line, stream) => {
-        lastMessage = line;
-        if (toolName === 'gallery-dl') {
-          // gallery-dl prints each saved file path on stdout (prefixed with "# " if skipped)
-          if (stream === 'stdout' && !line.startsWith('[')) {
-            downloadedCount += 1;
-            if (options.convertForX20) collectVideo(line.startsWith('# ') ? line.slice(2).trim() : line);
-            if (shouldConvertToJpg || autoX20) {
-              const rawPath = line.startsWith('# ') ? line.slice(2).trim() : line;
-              if (rawPath) {
-                const resolvedPath = path.isAbsolute(rawPath)
-                  ? rawPath
-                  : path.resolve(outputDir, rawPath);
-                const ext = path.extname(resolvedPath).toLowerCase();
-                const relative = path.relative(outputDir, resolvedPath);
-                if (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative) && IMAGE_EXTENSIONS.has(ext)) {
-                  downloadedImagePaths.add(resolvedPath);
+    if (isTelegram) {
+      const tgResult = await downloadTelegramItem(item, {
+        outputDir,
+        proxyUrl,
+        mediaType,
+        maxItems: Number(options.maxItems) || 0,
+        downloadedImagePaths,
+        downloadedVideoPaths,
+        onProgress,
+        signal
+      });
+      toolName = tgResult.tool;
+      downloadedCount = tgResult.downloadedCount;
+    } else {
+      await runProcess(
+        bin,
+        args,
+        (line, stream) => {
+          lastMessage = line;
+          if (toolName === 'gallery-dl') {
+            // gallery-dl prints each saved file path on stdout (prefixed with "# " if skipped)
+            if (stream === 'stdout' && !line.startsWith('[')) {
+              downloadedCount += 1;
+              if (options.convertForX20) collectVideo(line.startsWith('# ') ? line.slice(2).trim() : line);
+              if (shouldConvertToJpg || autoX20) {
+                const rawPath = line.startsWith('# ') ? line.slice(2).trim() : line;
+                if (rawPath) {
+                  const resolvedPath = path.isAbsolute(rawPath)
+                    ? rawPath
+                    : path.resolve(outputDir, rawPath);
+                  const ext = path.extname(resolvedPath).toLowerCase();
+                  const relative = path.relative(outputDir, resolvedPath);
+                  if (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative) && IMAGE_EXTENSIONS.has(ext)) {
+                    downloadedImagePaths.add(resolvedPath);
+                  }
                 }
               }
             }
+          } else if (toolName === 'yt-dlp') {
+            if (options.convertForX20 && stream === 'stdout' && line.startsWith('__X20_FILE__')) {
+              collectVideo(line.slice('__X20_FILE__'.length));
+              downloadedCount += 1;
+            }
+            if (!options.convertForX20 && (line.includes('[download] Destination:') || line.includes('has already been downloaded'))) {
+              downloadedCount += 1;
+            }
           }
-        } else if (toolName === 'yt-dlp') {
-          if (options.convertForX20 && stream === 'stdout' && line.startsWith('__X20_FILE__')) {
-            collectVideo(line.slice('__X20_FILE__'.length));
-            downloadedCount += 1;
+          if (onProgress) {
+            onProgress({
+              tool: toolName,
+              downloadedCount,
+              lastMessage: lastMessage.slice(0, 140)
+            });
           }
-          if (!options.convertForX20 && (line.includes('[download] Destination:') || line.includes('has already been downloaded'))) {
-            downloadedCount += 1;
-          }
-        }
-        if (onProgress) {
-          onProgress({
-            tool: toolName,
-            downloadedCount,
-            lastMessage: lastMessage.slice(0, 140)
-          });
-        }
-      },
-      signal,
-      proxyUrl
-    ).catch((error) => { downloadError = error; });
+        },
+        signal,
+        proxyUrl
+      ).catch((error) => { downloadError = error; });
+    }
 
     if (
       downloadError &&

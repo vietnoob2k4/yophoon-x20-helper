@@ -69,7 +69,7 @@
         CBZ / CBR → Ảnh (X20)
       </button>
       <button type="button" class="app-tab-btn" data-app-tab="social" role="tab" aria-selected="false" data-i18n="tabs.social">
-        Tải IG / FB / X / TikTok
+        Tải IG / FB / X / TikTok / Telegram
       </button>
       <button type="button" class="app-tab-btn" data-app-tab="duplicates" role="tab" aria-selected="false" data-i18n="tabs.duplicates">
         Quét Ảnh / Video trùng
@@ -721,8 +721,8 @@
         <section class="card control-card">
           <div class="card-header">
             <div>
-              <h2 data-i18n="social.step1Title">1. Nhập link trang / bài viết Instagram, Facebook, X hoặc TikTok</h2>
-              <p class="hint-text" data-i18n-html="social.step1Hint">Mỗi dòng 1 link (hỗ trợ profile, album, reel, video). Dùng <code>gallery-dl</code> & <code>yt-dlp</code>.</p>
+              <h2 data-i18n="social.step1Title">1. Nhập link trang / bài viết Instagram, Facebook, X, TikTok hoặc Telegram</h2>
+              <p class="hint-text" data-i18n-html="social.step1Hint">Mỗi dòng 1 link (hỗ trợ profile, kênh Telegram công khai <code>t.me/...</code>, album, reel, video).</p>
             </div>
             <span id="socialToolingBadge" class="status-pill status-neutral" data-i18n="social.toolingChecking">Đang kiểm tra yt-dlp / gallery-dl...</span>
           </div>
@@ -734,7 +734,7 @@
                 id="socialUrlsInput"
                 class="text-area-input"
                 data-i18n-placeholder="social.urlsPlaceholder"
-                placeholder="Ví dụ:&#10;https://www.instagram.com/ten_trang/&#10;https://x.com/ten_tai_khoan/media&#10;https://www.facebook.com/reel/..."
+                placeholder="Ví dụ:&#10;https://www.instagram.com/ten_trang/&#10;https://x.com/ten_tai_khoan/media&#10;https://t.me/ten_kenh&#10;https://www.facebook.com/reel/..."
                 required
               ></textarea>
             </label>
