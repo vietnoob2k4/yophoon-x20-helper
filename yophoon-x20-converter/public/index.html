@@ -722,10 +722,38 @@
           <div class="card-header">
             <div>
               <h2 data-i18n="social.step1Title">1. Nhập link trang / bài viết Instagram, Facebook, X, TikTok hoặc Telegram</h2>
-              <p class="hint-text" data-i18n-html="social.step1Hint">Mỗi dòng 1 link (hỗ trợ profile, kênh Telegram công khai <code>t.me/...</code>, album, reel, video).</p>
+              <p class="hint-text" data-i18n-html="social.step1Hint">Mỗi dòng 1 link (profile, album, reel, video). Telegram: link công khai <code>https://t.me/ten_kenh</code> tải không cần đăng nhập; với ID <code>#-100...</code> hoặc link <code>t.me/c/...</code>, hãy đăng nhập Telegram ở mục bên dưới và bật dùng tài khoản.</p>
             </div>
             <span id="socialToolingBadge" class="status-pill status-neutral" data-i18n="social.toolingChecking">Đang kiểm tra yt-dlp / gallery-dl...</span>
           </div>
+
+          <details id="telegramAccountPanel" class="card" style="margin-bottom:16px">
+            <summary class="field-label" data-i18n="telegram.title">Đăng nhập Telegram để tải nhóm/kênh riêng tư</summary>
+            <p class="hint-text" data-i18n="telegram.hint">Dùng tài khoản có quyền xem nội dung. Phiên chỉ giữ khi app đang mở; đóng app cần đăng nhập lại. Không cần cài codec hay cryptg.</p>
+            <p class="hint-text"><a href="https://my.telegram.org/apps" target="_blank" rel="noreferrer" data-i18n="telegram.apiHelp">Lấy API ID và API hash của bạn tại my.telegram.org → API development tools</a></p>
+            <p id="telegramStatus" class="hint-text" role="status" aria-live="polite"></p>
+            <form id="telegramLoginForm" class="scan-form" autocomplete="off">
+              <div class="options-grid">
+                <label class="field"><span class="field-label">API ID</span><input id="telegramApiId" class="text-input" type="number" min="1" required /></label>
+                <label class="field"><span class="field-label">API hash</span><input id="telegramApiHash" class="text-input" type="password" autocomplete="off" required /></label>
+                <label class="field"><span class="field-label" data-i18n="telegram.phone">Số điện thoại (có mã quốc gia)</span><input id="telegramPhone" class="text-input" type="tel" placeholder="+84901234567" required /></label>
+              </div>
+              <button type="submit" id="telegramLoginBtn" class="btn btn-secondary" data-i18n="telegram.sendCode">Gửi mã đăng nhập</button>
+            </form>
+            <form id="telegramVerifyForm" class="scan-form hidden" autocomplete="off">
+              <label class="field"><span id="telegramVerifyLabel" class="field-label"></span><input id="telegramVerifyValue" class="text-input" type="password" autocomplete="off" required /></label>
+              <button type="submit" id="telegramVerifyBtn" class="btn btn-secondary" data-i18n="telegram.verify">Xác nhận</button>
+            </form>
+            <div class="checkbox-row" style="margin:12px 0">
+              <label class="checkbox-item"><input id="telegramUseAccount" type="checkbox" disabled /><span data-i18n="telegram.useAccount">Dùng tài khoản Telegram đã đăng nhập cho lượt tải này</span></label>
+            </div>
+            <div class="folder-input-row">
+              <button type="button" id="telegramDialogsBtn" class="btn btn-secondary" disabled data-i18n="telegram.loadChats">Tải danh sách nhóm/kênh</button>
+              <select id="telegramChatSelect" class="select-input" disabled aria-label="Telegram"><option value="" data-i18n="telegram.selectChat">Chọn nhóm/kênh để thêm vào danh sách link</option></select>
+              <button type="button" id="telegramRefreshBtn" class="btn btn-secondary" data-i18n="telegram.refresh">Cập nhật trạng thái</button>
+              <button type="button" id="telegramLogoutBtn" class="btn btn-secondary" data-i18n="telegram.logout">Đăng xuất / hủy đăng nhập</button>
+            </div>
+          </details>
 
           <form id="socialDownloadForm" class="scan-form">
             <label class="field">

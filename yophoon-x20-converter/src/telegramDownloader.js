@@ -33,7 +33,7 @@ export function parseTelegramTarget(rawUrl) {
       return { kind: 'channel', channel: hashVal.slice(1).split(/[/?]/)[0] };
     }
     throw new Error(
-      `Link web.telegram.org (${hashVal || rawUrl}) dùng phiên MTProto/IndexedDB của trình duyệt (không dùng HTTP cookie) nên không tải trực tiếp bằng web scraper được. Nếu đây là kênh công khai, hãy copy link dạng https://t.me/<ten_kenh>; nếu là kênh/nhóm riêng tư (#-100...), cần tích hợp đăng nhập MTProto (Telegram API).`
+      'Link Telegram Web dạng ID cần phiên MTProto: đăng nhập trong mục Telegram của app rồi bật Dùng tài khoản Telegram cho lượt tải này. Với kênh công khai, có thể dùng https://t.me/<ten_kenh> mà không đăng nhập. Dán cookies không đăng nhập được Telegram.'
     );
   }
 
@@ -44,7 +44,7 @@ export function parseTelegramTarget(rawUrl) {
 
   if (parts[0].startsWith('+') || parts[0].toLowerCase() === 'joinchat' || parts[0].toLowerCase() === 'c') {
     throw new Error(
-      'Link mời riêng tư (t.me/+...) hoặc kênh riêng tư (t.me/c/...) không xem trước công khai trên web được; chỉ hỗ trợ kênh/bài viết công khai dạng https://t.me/<ten_kenh>.'
+      'Link này không có xem trước công khai. Để tải nhóm/kênh riêng tư, hãy đăng nhập Telegram trong app, bật Dùng tài khoản Telegram rồi chọn nhóm/kênh từ danh sách. App không tự tham gia qua link mời.'
     );
   }
 

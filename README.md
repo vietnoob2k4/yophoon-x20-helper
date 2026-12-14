@@ -12,6 +12,8 @@ Công cụ Node.js kèm giao diện web hỗ trợ máy nghe nhạc **Yophoon X2
 5. **Tab Tải IG / FB / X:** Tải ảnh và video hàng loạt từ nhiều link Instagram, Facebook hoặc X (hỗ trợ giới hạn số lượng và cookies đăng nhập từ trình duyệt / `cookies.txt`).
 6. **Tab Quét Ảnh / Video trùng:** Quét cả thư mục con để tìm ảnh và video trùng lặp chính xác theo nội dung (Size → Hash 64KB đầu/cuối → SHA-256), hiển thị thumbnail + đường dẫn đầy đủ, mở thư mục chứa và chọn xóa các bản thừa.
 
+Khi tải **Facebook**, tên thư mục người dùng được tự động bỏ dấu tiếng Việt ngay trước khi lưu, ví dụ `Nguyễn Văn An` → `Nguyen Van An`, `Đặng Thị Ánh` → `Dang Thi Anh`. Áp dụng cho cả ảnh và video; không đổi tên các thư mục đã tải trước đó.
+
 Trong tab **Tải IG / FB / X**, bật **Chuyển ảnh và video tải về sang định dạng phù hợp với X20** để đổi ảnh sang JPG và video sang MP4 H.264/AAC, tối đa 800×480, 30fps. Video gốc được giữ, bản chuyển nằm trong `converted_x20` bên trong thư mục tải (giữ cấu trúc thư mục con và thêm số nếu trùng tên). Cần FFmpeg/FFprobe và thêm thời gian chuyển đổi. Bỏ chọn sẽ không tự chuyển video; ảnh không hỗ trợ X20 vẫn tự đổi JPG theo thiết lập hiện có.
 
 ## Chức năng ẩn (Vault — R34 / Pawchive)
@@ -119,3 +121,21 @@ WARP mã hóa đường từ máy tới Cloudflare để giúp che website đíc
 ### WARP có miễn phí không?
 
 WARP cơ bản miễn phí; WARP+ Unlimited là gói đăng ký trả phí ([Cloudflare](https://support.cloudflarewarp.com/hc/en-us/articles/360025731113-What-is-the-difference-between-1-1-1-1-WARP-and-WARP-Unlimited)). Dùng bản cơ bản để kết nối mạng trên máy phát triển không yêu cầu mua WARP+. Đây là phần mềm mạng cho thiết bị, không phải API proxy miễn phí để phân phối lại/bán dịch vụ. Việc phát hành sản phẩm thương mại hoặc vận hành dịch vụ cho nhiều người dùng cần kiểm tra điều khoản/gói tương ứng.
+
+### Tải Telegram: công khai và tài khoản MTProto
+
+Kênh/bài viết có xem trước công khai vẫn tải bằng `https://t.me/ten_kenh` hoặc `https://t.me/ten_kenh/123` mà không cần đăng nhập.
+
+Để tải nhóm/kênh dạng `#-100...` hoặc `https://t.me/c/...`:
+
+1. Mở tab **Tải IG / FB / X / TikTok / Telegram**, mở **Đăng nhập Telegram để tải nhóm/kênh riêng tư**.
+2. Tạo ứng dụng Telegram của bạn tại [my.telegram.org/apps](https://my.telegram.org/apps), lấy **API ID** và **API hash**. Đây là thông tin ứng dụng Telegram, khác với mã đăng nhập và mật khẩu 2FA. Không gửi các giá trị này qua chat.
+3. Nhập API ID, API hash, số điện thoại kèm mã quốc gia (ví dụ `+84...`), bấm **Gửi mã đăng nhập**. Nhập mã Telegram gửi, sau đó mật khẩu 2FA hoặc email/mã email nếu Telegram yêu cầu.
+4. Khi hiện **Đã đăng nhập**, bật **Dùng tài khoản Telegram đã đăng nhập cho lượt tải này**. Bấm **Tải danh sách nhóm/kênh**, chọn nhóm để thêm link; hoặc dán link Telegram Web `https://web.telegram.org/a/#-100...`, ID `#-100...`, hoặc link bài viết `https://t.me/c/12345/678`.
+5. Chọn thư mục, loại nội dung, giới hạn số file rồi bấm **Bắt đầu tải hàng loạt**. Có thể bật chuyển đổi X20 như các lượt tải khác.
+
+Phiên đăng nhập và API hash chỉ nằm trong bộ nhớ của tiến trình app, không lưu vào file hay trình duyệt. Đóng app cần đăng nhập lại. **Đăng xuất / hủy đăng nhập** thu hồi phiên đăng nhập hiện tại trên Telegram khi có thể và xóa phiên khỏi app; có thể kiểm tra phiên **Player Toolkit** tại Telegram → Thiết bị. Mã/2FA được xóa khỏi ô nhập sau khi gửi, không ghi log. App không tạo tài khoản mới, không tự tham gia nhóm qua link mời và không tải nội dung được đánh dấu bảo vệ.
+
+Chỉ tải được nhóm/kênh mà tài khoản có quyền đọc lịch sử. Tải mới nhất trước; giới hạn số file áp dụng cho loại nội dung đã chọn, `Không giới hạn` duyệt lịch sử đến hết. GIF Telegram lưu dạng MP4 được xử lý như video, GIF thật giữ `.gif`; sticker TGS/Lottie và tài liệu khác không nằm trong lượt tải ảnh/video.
+
+Kết nối MTProto dùng thư viện npm `teleproto`, launcher Windows/Ubuntu tự cài khi thiếu. Không cần `cryptg` hay một codec MTProto riêng. Khi bật WARP/proxy, phiên đăng nhập và tải file đi qua proxy đã chọn (HTTP CONNECT/HTTPS/SOCKS5); không thử lại trực tiếp nếu proxy lỗi. Nếu đổi proxy sau đăng nhập, đăng xuất rồi đăng nhập lại với thiết lập mới. Bản đầu dùng đăng nhập bằng số điện thoại; chưa có đăng nhập QR hoặc giải CAPTCHA trong app.

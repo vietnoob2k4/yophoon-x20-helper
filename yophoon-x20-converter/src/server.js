@@ -1,3 +1,4 @@
+import { telegramAccount } from './telegramAccount.js';
 import { checkWarpProxy } from './downloadProxy.js';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
@@ -158,8 +159,34 @@ function handleJobLifecycle(req, res, manager, jobId, action) {
   return sendJson(res, 405, { error: 'Phương thức không được hỗ trợ' });
 }
 
+// Account actions are served only to this local app, never a third-party origin.
+function assertTelegramLocalRequest(req) {
+  const host = req.headers.host || '';
+  const allowedHosts = new Set([`127.0.0.1:${req.socket.localPort}`, `localhost:${req.socket.localPort}`, `[::1]:${req.socket.localPort}`]);
+  if (!allowedHosts.has(host) || (req.headers.origin && req.headers.origin !== `http://${host}`) || req.headers['sec-fetch-site'] === 'cross-site') {
+    throw new Error('Yêu cầu tài khoản Telegram phải đến từ trang ứng dụng cục bộ.');
+  }
+  if (req.method === 'POST' && !String(req.headers['content-type'] || '').startsWith('application/json')) throw new Error('Yêu cầu Telegram cần JSON.');
+}
+
 async function handleApi(req, res, urlObj) {
   const pathname = urlObj.pathname;
+  if (pathname.startsWith('/api/telegram/')) {
+    assertTelegramLocalRequest(req);
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.method === 'GET' && pathname === '/api/telegram/status') return sendJson(res, 200, telegramAccount.status());
+    if (req.method === 'POST') {
+      const body = await readJsonBody(req);
+      if (pathname === '/api/telegram/login') return sendJson(res, 200, await telegramAccount.begin(body));
+      if (pathname === '/api/telegram/verify') return sendJson(res, 200, await telegramAccount.submit(body));
+      if (pathname === '/api/telegram/logout') return sendJson(res, 200, await telegramAccount.logout());
+      if (pathname === '/api/telegram/dialogs') {
+        try { return sendJson(res, 200, await telegramAccount.dialogs(body)); }
+        catch { throw new Error('Không đọc được danh sách nhóm/kênh. Kiểm tra đăng nhập và thiết lập proxy.'); }
+      }
+    }
+    return sendJson(res, 404, { error: 'Không có chức năng Telegram này.' });
+  }
 
   if (req.method === 'GET' && pathname === '/api/health') {
     const [tooling, socialTooling, gdriveTooling] = await Promise.all([
@@ -328,6 +355,7 @@ async function handleApi(req, res, urlObj) {
   }
 
   if (req.method === 'POST' && pathname === '/api/social/download') {
+    assertTelegramLocalRequest(req);
     const body = await readJsonBody(req);
     const job = await socialJobManager.startJob({
       urlsText: body.urlsText,
@@ -343,6 +371,7 @@ async function handleApi(req, res, urlObj) {
       cookieText: body.cookieText,
       allowArchive: false,
       convertForX20: body.convertForX20 === true,
+      telegramUseAccount: body.telegramUseAccount === true,
       convertToJpg: Boolean(body.convertToJpg)
     });
     return sendJson(res, 202, job);

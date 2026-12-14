@@ -35,7 +35,7 @@ $appRoot = Join-Path $FixtureRoot 'project with spaces'
 $appDir = Join-Path $appRoot 'yophoon-x20-converter'
 New-Item -ItemType Directory -Path (Join-Path $appDir 'src') -Force > $null
 New-Item -ItemType File -Path (Join-Path $appDir 'src/server.js') -Force > $null
-foreach ($dependency in @('mupdf', 'adm-zip', 'node-unrar-js')) {
+foreach ($dependency in @('mupdf', 'adm-zip', 'node-unrar-js', 'teleproto')) {
     $folder = Join-Path $appDir "node_modules/$dependency"
     New-Item -ItemType Directory -Path $folder -Force > $null
     Set-Content -LiteralPath (Join-Path $folder 'package.json') -Value '{}'

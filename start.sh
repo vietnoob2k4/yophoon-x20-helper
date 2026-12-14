@@ -383,7 +383,7 @@ fi
 
 # 3. Check & auto-install npm dependencies
 cd "$APP_DIR"
-if [ ! -d "node_modules" ] || [ ! -d "node_modules/mupdf" ]; then
+if [ ! -d "node_modules" ] || [ ! -d "node_modules/mupdf" ] || [ ! -d "node_modules/teleproto" ]; then
   echo "[INFO] Dang cai dat thu vien Node.js (npm install)..."
   npm install
 fi

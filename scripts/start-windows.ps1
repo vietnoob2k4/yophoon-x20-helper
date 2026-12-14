@@ -137,7 +137,7 @@ function Start-WindowsApp {
     } else { Write-Host '[INFO] Web-only mode: optional tool installation is disabled.' }
     Push-Location -LiteralPath $appDirectory
     try {
-        foreach ($dependency in @('mupdf', 'adm-zip', 'node-unrar-js')) {
+        foreach ($dependency in @('mupdf', 'adm-zip', 'node-unrar-js', 'teleproto')) {
             if (-not (Test-Path -LiteralPath (Join-Path $appDirectory "node_modules\$dependency\package.json"))) {
                 $npm = Get-Command 'npm.cmd' -CommandType Application -ErrorAction SilentlyContinue
                 if (-not $npm) { throw 'npm is missing. Repair the Node.js installation and reopen the launcher.' }

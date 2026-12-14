@@ -14,12 +14,30 @@ import { cookieTextToNetscapeContent, isNetscapeCookiesText } from './httpClient
 export { isNetscapeCookiesText } from './httpClient.js';
 import { downloadInstagramBulk } from './instagramDownloader.js';
 import { detectMangaSitePlatform, downloadMangaSiteItem } from './mangaSiteDownloader.js';
+import { downloadTelegramAccountItem } from './telegramMtproto.js';
 import { detectTelegramPlatform, downloadTelegramItem } from './telegramDownloader.js';
 
 const execFileAsync = promisify(execFile);
 
 const YTDLP_BIN = process.env.YTDLP_PATH || 'yt-dlp';
 const GALLERYDL_BIN = process.env.GALLERYDL_PATH || 'gallery-dl';
+
+// Applied before writing Facebook paths, including the Vietnamese letter đ/Đ.
+const FACEBOOK_NAME_REPLACEMENTS = {
+  'àáạảãâầấậẩẫăằắặẳẵ': 'a',
+  'èéẹẻẽêềếệểễ': 'e',
+  'ìíịỉĩ': 'i',
+  'òóọỏõôồốộổỗơờớợởỡ': 'o',
+  'ùúụủũưừứựửữ': 'u',
+  'ỳýỵỷỹ': 'y',
+  'đ': 'd'
+};
+for (const [letters, replacement] of Object.entries(FACEBOOK_NAME_REPLACEMENTS)) {
+  FACEBOOK_NAME_REPLACEMENTS[letters.toUpperCase()] = replacement.toUpperCase();
+}
+// Also remove combining accents in decomposed Vietnamese names.
+FACEBOOK_NAME_REPLACEMENTS['\u0300-\u036f'] = '';
+
 
 const ALLOWED_COOKIES_BROWSERS = new Set(['chrome', 'firefox', 'edge', 'brave', 'safari', 'chromium']);
 
@@ -134,6 +152,7 @@ export function parseSocialUrls(rawText, options = {}) {
   const lines = String(rawText || '')
     .split(/[\r\n]+/)
     .map((l) => l.trim())
+    .map((line) => /^#?-\d+$/.test(line) ? `https://web.telegram.org/a/#${line.replace(/^#/, '')}` : line)
     .filter(Boolean);
 
   const unique = [];
@@ -217,6 +236,12 @@ export function buildYtDlpArgs(url, options = {}) {
     path.join(outputDir, '%(uploader|unknown)s', '%(upload_date|00000000)s_%(id)s.%(ext)s')
   ];
 
+  if (detectSocialPlatform(url) === 'facebook') {
+    for (const [letters, replacement] of Object.entries(FACEBOOK_NAME_REPLACEMENTS)) {
+      args.push('--replace-in-metadata', 'uploader', `[${letters}]`, replacement);
+    }
+  }
+
   if (options.convertForX20) args.push('--no-simulate', '--print', 'after_move:__X20_FILE__%(filepath)s');
 
   if (maxItems > 0) {
@@ -243,6 +268,13 @@ export function buildGalleryDlArgs(url, options = {}) {
   const mediaType = options.mediaType || SOCIAL_MEDIA_TYPES.BOTH;
   const args = ['-d', outputDir];
 
+  if (detectSocialPlatform(url) === 'facebook') {
+    // A replacement map keeps the other path characters while making names accent-free.
+    // Preserve Windows' forbidden-character handling when overriding path-restrict.
+    const replacements = { ...FACEBOOK_NAME_REPLACEMENTS, '\\\\/:*?"<>|': '_' };
+    args.push('-o', `extractor.facebook.path-restrict=${JSON.stringify(replacements)}`);
+  }
+
   if (maxItems > 0) {
     args.push('--range', `1-${maxItems}`);
   }
@@ -261,7 +293,14 @@ export function buildGalleryDlArgs(url, options = {}) {
 
 function runProcess(bin, args, onLine, signal, proxyUrl) {
   return new Promise((resolve, reject) => {
-    const child = spawn(bin, args, { windowsHide: true, env: downloadProxyEnv(proxyUrl) });
+    const child = spawn(bin, args, {
+      windowsHide: true,
+      env: { ...downloadProxyEnv(proxyUrl), PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' }
+    });
+    // Buffer incomplete UTF-8 characters across pipe chunks (Vietnamese/emoji paths).
+    // Match the Python downloaders' pipe encoding on Windows as well.
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
     let stderrTail = '';
 
     const onAbort = () => {
@@ -285,7 +324,7 @@ function runProcess(bin, args, onLine, signal, proxyUrl) {
 
     let stdoutBuf = '';
     child.stdout.on('data', (chunk) => {
-      stdoutBuf += chunk.toString('utf8');
+      stdoutBuf += chunk;
       const lines = stdoutBuf.split(/\r?\n/);
       stdoutBuf = lines.pop() || '';
       for (const line of lines) {
@@ -295,7 +334,7 @@ function runProcess(bin, args, onLine, signal, proxyUrl) {
 
     let stderrBuf = '';
     child.stderr.on('data', (chunk) => {
-      const text = chunk.toString('utf8');
+      const text = chunk;
       stderrTail = (stderrTail + text).slice(-2000);
       stderrBuf += text;
       const lines = stderrBuf.split(/\r?\n/);
@@ -431,7 +470,9 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
   let downloadError = null;
   try {
     if (isTelegram) {
-      const tgResult = await downloadTelegramItem(item, {
+      const telegramDownload = options.telegramUseAccount ? downloadTelegramAccountItem : downloadTelegramItem;
+      const tgResult = await telegramDownload(item, {
+        proxyEnabled: options.proxyEnabled,
         outputDir,
         proxyUrl,
         mediaType,

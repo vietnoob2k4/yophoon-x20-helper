@@ -2517,6 +2517,7 @@ async function startSocialDownload() {
         outputDir,
         mediaType: els.socialMediaType.value,
         convertForX20: els.socialConvertForX20.checked,
+        telegramUseAccount: document.getElementById('telegramUseAccount').checked,
         maxItems: Number(els.socialMaxItems.value),
         cookieMode: els.socialCookieMode.value,
         cookieBrowser: els.socialCookieBrowser.value,
@@ -3671,3 +3672,90 @@ try {
 } catch { /* Storage can be disabled. */ }
 renderDevice();
 loadHealth();
+
+
+// Telegram authentication uses only server memory. Never persist credentials in browser storage.
+const tg = Object.fromEntries(['LoginForm', 'VerifyForm', 'ApiId', 'ApiHash', 'Phone', 'VerifyValue', 'VerifyLabel', 'Status', 'LoginBtn', 'VerifyBtn', 'UseAccount', 'DialogsBtn', 'ChatSelect', 'RefreshBtn', 'LogoutBtn'].map(key => [key, document.getElementById(`telegram${key}`)]));
+let telegramPhase = 'disconnected';
+let telegramState = { phase: 'disconnected' };
+let telegramPoll = null;
+let telegramBusy = false;
+function telegramProxyParams() {
+  return { proxyEnabled: document.getElementById('downloadProxyEnabled').checked, proxyUrl: document.getElementById('downloadProxyUrl').value.trim() };
+}
+function renderTelegramAccount(status) {
+  const previous = telegramPhase;
+  telegramState = status;
+  telegramPhase = status.phase;
+  const ready = status.phase === 'ready';
+  const awaiting = ['code', 'password', 'email', 'emailCode'].includes(status.phase);
+  tg.Status.textContent = status.error || (ready ? `${t('telegram.ready')}: ${status.user?.name || 'Telegram'}` : t(`telegram.phase.${status.phase}`));
+  tg.LoginForm.classList.toggle('hidden', ready || awaiting || status.phase === 'connecting');
+  tg.VerifyForm.classList.toggle('hidden', !awaiting);
+  if (awaiting) {
+    tg.VerifyLabel.textContent = t(`telegram.prompt.${status.phase}`);
+    tg.VerifyValue.type = status.phase === 'email' ? 'email' : 'password';
+    tg.VerifyValue.inputMode = ['code', 'emailCode'].includes(status.phase) ? 'numeric' : 'text';
+  }
+  tg.UseAccount.disabled = !ready;
+  if (!ready) tg.UseAccount.checked = false;
+  else if (previous !== 'ready') tg.UseAccount.checked = true;
+  tg.DialogsBtn.disabled = !ready || telegramBusy;
+  tg.ChatSelect.disabled = !ready || !tg.ChatSelect.options.length || tg.ChatSelect.options.length < 2;
+  for (const button of [tg.LoginBtn, tg.VerifyBtn, tg.RefreshBtn, tg.LogoutBtn]) button.disabled = telegramBusy;
+  if (telegramPoll) { clearTimeout(telegramPoll); telegramPoll = null; }
+  if (status.phase === 'connecting' && !telegramBusy) telegramPoll = setTimeout(refreshTelegramAccount, 2000);
+}
+async function telegramAction(fn) {
+  if (telegramBusy) return;
+  telegramBusy = true;
+  renderTelegramAccount(telegramState);
+  try { renderTelegramAccount(await fn()); }
+  catch (error) { tg.Status.textContent = error.message; }
+  finally {
+    telegramBusy = false;
+    for (const button of [tg.LoginBtn, tg.VerifyBtn, tg.RefreshBtn, tg.LogoutBtn]) button.disabled = false;
+    tg.DialogsBtn.disabled = telegramPhase !== 'ready';
+    if (telegramPhase === 'connecting' && !telegramPoll) telegramPoll = setTimeout(refreshTelegramAccount, 2000);
+  }
+}
+async function refreshTelegramAccount() { await telegramAction(() => apiJson('/api/telegram/status')); }
+tg.LoginForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const body = { apiId: Number(tg.ApiId.value), apiHash: tg.ApiHash.value.trim(), phone: tg.Phone.value.trim(), ...telegramProxyParams() };
+  tg.ApiHash.value = '';
+  tg.VerifyValue.value = '';
+  void telegramAction(() => apiJson('/api/telegram/login', { method: 'POST', body: JSON.stringify(body) }));
+});
+tg.VerifyForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const body = { phase: telegramPhase, value: tg.VerifyValue.value };
+  tg.VerifyValue.value = '';
+  void telegramAction(() => apiJson('/api/telegram/verify', { method: 'POST', body: JSON.stringify(body) }));
+});
+tg.RefreshBtn.addEventListener('click', refreshTelegramAccount);
+tg.LogoutBtn.addEventListener('click', () => {
+  tg.VerifyValue.value = ''; tg.ApiHash.value = ''; tg.Phone.value = '';
+  tg.ChatSelect.replaceChildren(new Option(t('telegram.selectChat'), ''));
+  void telegramAction(() => apiJson('/api/telegram/logout', { method: 'POST', body: '{}' }));
+});
+tg.DialogsBtn.addEventListener('click', async () => {
+  if (telegramBusy) return;
+  telegramBusy = true; tg.DialogsBtn.disabled = true;
+  try {
+    const { chats } = await apiJson('/api/telegram/dialogs', { method: 'POST', body: JSON.stringify(telegramProxyParams()) });
+    tg.ChatSelect.replaceChildren(new Option(t('telegram.selectChat'), ''), ...chats.map(chat => new Option(`${chat.title} (${chat.id})`, `https://web.telegram.org/a/#${chat.id}`)));
+    tg.ChatSelect.disabled = chats.length === 0;
+    tg.Status.textContent = `${t('telegram.chatCount')}: ${chats.length}`;
+  } catch (error) { tg.Status.textContent = error.message; }
+  finally { telegramBusy = false; tg.DialogsBtn.disabled = telegramPhase !== 'ready'; }
+});
+tg.ChatSelect.addEventListener('change', () => {
+  const value = tg.ChatSelect.value;
+  if (!value) return;
+  const urls = els.socialUrlsInput.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  if (!urls.includes(value)) urls.push(value);
+  els.socialUrlsInput.value = urls.join('\n');
+});
+window.addEventListener('x20-lang-changed', () => renderTelegramAccount(telegramState));
+void refreshTelegramAccount();

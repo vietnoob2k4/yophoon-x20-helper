@@ -73,6 +73,7 @@ test('Ubuntu launcher keeps web running without reinstalling optional tools afte
     await fs.mkdir(path.join(root, 'scripts'));
     await fs.mkdir(path.join(root, 'tools'));
     await fs.mkdir(path.join(root, 'yophoon-x20-converter/node_modules/mupdf'), { recursive: true });
+    await fs.mkdir(path.join(root, 'yophoon-x20-converter/node_modules/teleproto'), { recursive: true });
     await fs.copyFile(new URL('../../start.sh', import.meta.url), path.join(root, 'start.sh'));
     await fs.copyFile(new URL('../../scripts/warp-setup.sh', import.meta.url), path.join(root, 'scripts/warp-setup.sh'));
     await fs.writeFile(path.join(root, '.optional-tools-disabled'), '');
