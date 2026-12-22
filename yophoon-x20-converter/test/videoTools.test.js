@@ -7,7 +7,7 @@ import test from 'node:test';
 import { promisify } from 'node:util';
 import { probeFile } from '../src/ffmpeg.js';
 import { createAppServer } from '../src/server.js';
-import { formatSplitPartName } from '../src/videoTools.js';
+import { buildAtempoFilter, formatSplitPartName } from '../src/videoTools.js';
 
 const exec = promisify(execFile);
 
@@ -217,6 +217,116 @@ test('HTTP /api/video-tools/slideshow creates MP4 slideshow from images with cus
     assert.ok(r0 > 180 && b0 < 80, `Expected red at start, got ${r0},${b0}`);
     const [r1, , b1] = await sampleRgbAtSecond(job.outputPath, 2.0);
     assert.ok(b1 > 180 && r1 < 80, `Expected blue at end, got ${r1},${b1}`);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test('HTTP /api/video-tools/media supports Range requests and customRanges splits exact segments', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'x20-custom-split-'));
+  const server = createAppServer();
+
+  try {
+    const input = path.join(root, 'clip.mp4');
+    await exec('ffmpeg', [
+      '-v', 'error', '-y',
+      '-f', 'lavfi', '-i', 'color=c=red:s=160x120:r=15:d=1',
+      '-f', 'lavfi', '-i', 'color=c=lime:s=160x120:r=15:d=2',
+      '-filter_complex', '[0:v][1:v]concat=n=2:v=1:a=0[v]',
+      '-map', '[v]', '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
+      input
+    ]);
+
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+    // 1. Media streaming endpoint supports Range (206 Partial Content)
+    const rangeRes = await fetch(`${baseUrl}/api/video-tools/media?path=${encodeURIComponent(input)}`, {
+      headers: { Range: 'bytes=0-99' }
+    });
+    assert.equal(rangeRes.status, 206);
+    assert.match(rangeRes.headers.get('content-range') || '', /^bytes 0-99\/\d+$/);
+    assert.equal((await rangeRes.arrayBuffer()).byteLength, 100);
+
+    // 2. Custom ranges split: 0.0->0.8s (Red) and 1.2->2.8s (Green)
+    const splitRes = await fetch(`${baseUrl}/api/video-tools/split`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        filePath: input,
+        customRanges: [
+          { startSec: 0, endSec: 0.8 },
+          { startSec: 1.2, endSec: 2.8 }
+        ]
+      })
+    });
+    assert.equal(splitRes.status, 202);
+    const job = await waitForVideoToolJob(baseUrl, (await splitRes.json()).id);
+    assert.equal(job.status, 'completed', job.error);
+    assert.equal(job.parts.length, 2);
+
+    const p0 = await probeFile(job.parts[0].outputPath);
+    const p1 = await probeFile(job.parts[1].outputPath);
+    assert.ok(Math.abs(Number(p0.format.duration) - 0.8) < 0.2, `Part 1 dur: ${p0.format.duration}`);
+    assert.ok(Math.abs(Number(p1.format.duration) - 1.6) < 0.2, `Part 2 dur: ${p1.format.duration}`);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test('buildAtempoFilter chains stages and /api/video-tools/speed adjusts video & audio durations', async () => {
+  assert.equal(buildAtempoFilter(1), '');
+  assert.equal(buildAtempoFilter(1.5), 'atempo=1.5');
+  assert.equal(buildAtempoFilter(4), 'atempo=2.0,atempo=2');
+  assert.equal(buildAtempoFilter(0.25), 'atempo=0.5,atempo=0.5');
+
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'x20-speed-'));
+  const server = createAppServer();
+  try {
+    const vid = path.join(root, 'vid.mp4');
+    const aud = path.join(root, 'aud.mp3');
+    await exec('ffmpeg', [
+      '-v', 'error', '-y',
+      '-f', 'lavfi', '-i', 'color=c=red:s=160x120:r=15:d=2',
+      '-f', 'lavfi', '-i', 'sine=frequency=440:duration=2',
+      '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac',
+      vid
+    ]);
+    await exec('ffmpeg', [
+      '-v', 'error', '-y',
+      '-f', 'lavfi', '-i', 'sine=frequency=440:duration=1',
+      '-c:a', 'libmp3lame', '-b:a', '128k',
+      aud
+    ]);
+
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+    // 2s video at 2.0x -> ~1s
+    const vidRes = await fetch(`${baseUrl}/api/video-tools/speed`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filePath: vid, speed: 2, outputDir: root })
+    });
+    assert.equal(vidRes.status, 202);
+    const vidJob = await waitForVideoToolJob(baseUrl, (await vidRes.json()).id);
+    assert.equal(vidJob.status, 'completed', vidJob.error);
+    const vidDur = Number((await probeFile(vidJob.outputPath)).format.duration);
+    assert.ok(vidDur >= 0.7 && vidDur <= 1.3, `Expected ~1s at 2x, got ${vidDur}`);
+
+    // 1s audio at 0.5x -> ~2s
+    const audRes = await fetch(`${baseUrl}/api/video-tools/speed`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filePath: aud, speed: 0.5, outputDir: root, outputFormat: 'mp3' })
+    });
+    assert.equal(audRes.status, 202);
+    const audJob = await waitForVideoToolJob(baseUrl, (await audRes.json()).id);
+    assert.equal(audJob.status, 'completed', audJob.error);
+    const audDur = Number((await probeFile(audJob.outputPath)).format.duration);
+    assert.ok(audDur >= 1.7 && audDur <= 2.3, `Expected ~2s at 0.5x, got ${audDur}`);
   } finally {
     await new Promise((resolve) => server.close(resolve));
     await fs.rm(root, { recursive: true, force: true });

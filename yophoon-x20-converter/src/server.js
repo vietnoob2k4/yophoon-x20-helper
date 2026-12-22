@@ -1,11 +1,14 @@
 import { telegramAccount } from './telegramAccount.js';
 import { checkWarpProxy } from './downloadProxy.js';
 import { spawn } from 'node:child_process';
+import { createReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { comicJobManager } from './comicJobs.js';
+import { scanCompressTarget } from './compressor.js';
+import { compressorJobManager } from './compressorJobs.js';
 import { scanComicTarget } from './comicConverter.js';
 import { DEFAULT_PORT, PROFILES, cleanPathInput } from './config.js';
 import {
@@ -21,7 +24,8 @@ import {
   listRcloneRemotes
 } from './gdriveSync.js';
 import { jobManager } from './jobs.js';
-import { inspectAudioSummary, inspectImageSummary, inspectVideoSummary, scanMergeAudioFolder, scanMergeFolder, scanSlideshowFolder } from './videoTools.js';
+import { AUDIO_EXTENSIONS, inspectAudioSummary, inspectImageSummary, inspectVideoSummary, scanMergeAudioFolder, scanMergeFolder, scanSlideshowFolder } from './videoTools.js';
+import { VIDEO_EXTENSIONS } from './config.js';
 import { videoToolJobManager } from './videoToolJobs.js';
 import { executeMangaRename, scanMangaFolder } from './mangaRenamer.js';
 import { scanPdfTarget } from './pdfConverter.js';
@@ -269,6 +273,55 @@ async function handleApi(req, res, urlObj) {
     );
   }
 
+  if (req.method === 'GET' && pathname === '/api/video-tools/media') {
+    const rawPath = urlObj.searchParams.get('path') || '';
+    const resolved = path.resolve(cleanPathInput(rawPath));
+    const ext = path.extname(resolved).toLowerCase();
+    if (!VIDEO_EXTENSIONS.has(ext) && !AUDIO_EXTENSIONS.has(ext)) {
+      return sendJson(res, 403, { error: 'Chỉ hỗ trợ xem trước file video hoặc âm thanh' });
+    }
+    const stat = await fs.stat(resolved).catch(() => null);
+    if (!stat || !stat.isFile()) {
+      return sendJson(res, 404, { error: 'Không tìm thấy file' });
+    }
+    const mediaMime = {
+      '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/quicktime',
+      '.webm': 'video/webm', '.mkv': 'video/x-matroska', '.avi': 'video/x-msvideo',
+      '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac',
+      '.wav': 'audio/wav', '.flac': 'audio/flac', '.ogg': 'audio/ogg', '.opus': 'audio/opus'
+    };
+    const contentType = mediaMime[ext] || 'application/octet-stream';
+    const total = stat.size;
+    const rangeHeader = req.headers.range;
+    if (rangeHeader) {
+      const m = rangeHeader.match(/bytes=(\d*)-(\d*)/);
+      if (m) {
+        const start = m[1] ? Number(m[1]) : 0;
+        const end = m[2] ? Math.min(total - 1, Number(m[2])) : total - 1;
+        if (start >= total || start > end) {
+          res.writeHead(416, { 'Content-Range': `bytes */${total}` });
+          res.end();
+          return;
+        }
+        res.writeHead(206, {
+          'Content-Range': `bytes ${start}-${end}/${total}`,
+          'Accept-Ranges': 'bytes',
+          'Content-Length': end - start + 1,
+          'Content-Type': contentType
+        });
+        createReadStream(resolved, { start, end }).pipe(res);
+        return;
+      }
+    }
+    res.writeHead(200, {
+      'Content-Length': total,
+      'Accept-Ranges': 'bytes',
+      'Content-Type': contentType
+    });
+    createReadStream(resolved).pipe(res);
+    return;
+  }
+
   if (req.method === 'POST' && pathname === '/api/video-tools/inspect') {
     const body = await readJsonBody(req);
     const info = await inspectVideoSummary(body.filePath);
@@ -292,6 +345,8 @@ async function handleApi(req, res, urlObj) {
     const job = videoToolJobManager.startSplitJob({
       filePath: body.filePath,
       partsCount: body.partsCount,
+      customRanges: body.customRanges,
+      speed: body.speed,
       outputDir: body.outputDir,
       fastCopy: Boolean(body.fastCopy)
     });
@@ -337,6 +392,8 @@ async function handleApi(req, res, urlObj) {
     const job = videoToolJobManager.startAudioSplitJob({
       filePath: body.filePath,
       partsCount: body.partsCount,
+      customRanges: body.customRanges,
+      speed: body.speed,
       outputDir: body.outputDir,
       outputFormat: body.outputFormat,
       fastCopy: Boolean(body.fastCopy)
@@ -393,6 +450,23 @@ async function handleApi(req, res, urlObj) {
     return sendJson(res, 202, job);
   }
 
+  if (req.method === 'POST' && pathname === '/api/video-tools/speed') {
+    const body = await readJsonBody(req);
+    const tooling = await checkTooling();
+    if (!tooling.ready) {
+      return sendJson(res, 500, {
+        error: 'Chưa tìm thấy FFmpeg / FFprobe trên máy. Vui lòng cài FFmpeg và thêm vào PATH.'
+      });
+    }
+    const job = videoToolJobManager.startSpeedJob({
+      filePath: body.filePath,
+      speed: body.speed,
+      outputDir: body.outputDir,
+      outputFormat: body.outputFormat
+    });
+    return sendJson(res, 202, job);
+  }
+
   const videoToolMatch = pathname.match(/^\/api\/video-tools\/jobs\/([^/]+?)(?:\/(events|cancel))?$/);
   if (videoToolMatch) {
     return handleJobLifecycle(
@@ -401,6 +475,54 @@ async function handleApi(req, res, urlObj) {
       videoToolJobManager,
       decodeURIComponent(videoToolMatch[1]),
       videoToolMatch[2]
+    );
+  }
+
+  if (req.method === 'POST' && pathname === '/api/compress/scan') {
+    const body = await readJsonBody(req);
+    const result = await scanCompressTarget(body.targetPath, {
+      includeSubfolders: Boolean(body.includeSubfolders),
+      mediaFilter: body.mediaFilter || 'all',
+      outputMode: body.outputMode,
+      customOutputDir: body.customOutputDir
+    });
+    return sendJson(res, 200, result);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/compress/start') {
+    const body = await readJsonBody(req);
+    const tooling = await checkTooling();
+    if (!tooling.ready) {
+      return sendJson(res, 500, {
+        error: 'Chưa tìm thấy FFmpeg / FFprobe trên máy. Vui lòng cài FFmpeg và thêm vào PATH.'
+      });
+    }
+    const job = await compressorJobManager.startJob({
+      targetPath: body.targetPath,
+      filePaths: body.filePaths,
+      includeSubfolders: Boolean(body.includeSubfolders),
+      mediaFilter: body.mediaFilter || 'all',
+      outputMode: body.outputMode,
+      customOutputDir: body.customOutputDir,
+      videoMode: body.videoMode,
+      targetSizeMb: body.targetSizeMb,
+      videoMaxHeight: body.videoMaxHeight,
+      imageQuality: body.imageQuality,
+      imageFormat: body.imageFormat,
+      imageMaxSide: body.imageMaxSide,
+      normalizeNames: body.normalizeNames !== false
+    });
+    return sendJson(res, 202, job);
+  }
+
+  const compressJobMatch = pathname.match(/^\/api\/compress\/jobs\/([^/]+?)(?:\/(events|cancel))?$/);
+  if (compressJobMatch) {
+    return handleJobLifecycle(
+      req,
+      res,
+      compressorJobManager,
+      decodeURIComponent(compressJobMatch[1]),
+      compressJobMatch[2]
     );
   }
 

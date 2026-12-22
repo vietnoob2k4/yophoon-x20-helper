@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { createSlideshowVideo, mergeAudioInOrder, mergeVideosInOrder, splitAudioIntoParts, splitVideoIntoParts } from './videoTools.js';
+import { changeMediaSpeed, createSlideshowVideo, mergeAudioInOrder, mergeVideosInOrder, splitAudioIntoParts, splitVideoIntoParts } from './videoTools.js';
 
 class VideoToolJobManager {
   constructor() {
@@ -22,7 +22,9 @@ class VideoToolJobManager {
       status: 'running',
       percent: 0,
       completedParts: 0,
-      totalParts: Number(params.partsCount) || 0,
+      totalParts: Array.isArray(params.customRanges) && params.customRanges.length > 0
+        ? params.customRanges.length
+        : Number(params.partsCount) || 0,
       outputFolder: null,
       outputPath: null,
       parts: [],
@@ -76,7 +78,9 @@ class VideoToolJobManager {
       status: 'running',
       percent: 0,
       completedParts: 0,
-      totalParts: Number(params.partsCount) || 0,
+      totalParts: Array.isArray(params.customRanges) && params.customRanges.length > 0
+        ? params.customRanges.length
+        : Number(params.partsCount) || 0,
       outputFolder: null,
       outputPath: null,
       parts: [],
@@ -146,6 +150,33 @@ class VideoToolJobManager {
     return this.serializeJob(job);
   }
 
+  startSpeedJob(params) {
+    const jobId = crypto.randomUUID();
+    const emitter = new EventEmitter();
+    const controller = new AbortController();
+
+    const job = {
+      id: jobId,
+      mode: 'speed',
+      status: 'running',
+      percent: 0,
+      completedParts: 0,
+      totalParts: 1,
+      outputFolder: null,
+      outputPath: null,
+      parts: [],
+      error: null,
+      createdAt: Date.now(),
+      finishedAt: null,
+      emitter,
+      controller
+    };
+
+    this.jobs.set(jobId, job);
+    this.#runSpeed(job, params);
+    return this.serializeJob(job);
+  }
+
   cancelJob(jobId) {
     const job = this.jobs.get(jobId);
     if (!job) return null;
@@ -192,6 +223,8 @@ class VideoToolJobManager {
         params.filePath,
         {
           partsCount: params.partsCount,
+          customRanges: params.customRanges,
+          speed: params.speed,
           outputDir: params.outputDir,
           fastCopy: Boolean(params.fastCopy),
           signal: job.controller.signal
@@ -251,6 +284,8 @@ class VideoToolJobManager {
         params.filePath,
         {
           partsCount: params.partsCount,
+          customRanges: params.customRanges,
+          speed: params.speed,
           outputDir: params.outputDir,
           outputFormat: params.outputFormat,
           fastCopy: Boolean(params.fastCopy),
@@ -317,6 +352,35 @@ class VideoToolJobManager {
           audioPath: params.audioPath,
           outputDir: params.outputDir,
           outputName: params.outputName,
+          signal: job.controller.signal
+        },
+        (prog) => {
+          job.percent = prog.percent;
+          this.#emit(job, 'job_update', this.serializeJob(job));
+        }
+      );
+      job.outputFolder = res.outputFolder;
+      job.outputPath = res.outputPath;
+      job.percent = 100;
+      job.status = 'completed';
+    } catch (err) {
+      job.status = job.controller.signal.aborted ? 'cancelled' : 'failed';
+      job.error = err.message;
+    } finally {
+      job.finishedAt = Date.now();
+      this.#emit(job, 'job_done', this.serializeJob(job));
+    }
+  }
+
+  async #runSpeed(job, params) {
+    this.#emit(job, 'job_update', this.serializeJob(job));
+    try {
+      const res = await changeMediaSpeed(
+        params.filePath,
+        {
+          speed: params.speed,
+          outputDir: params.outputDir,
+          outputFormat: params.outputFormat,
           signal: job.controller.signal
         },
         (prog) => {

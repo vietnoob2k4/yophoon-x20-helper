@@ -80,7 +80,10 @@
         Chuyển đổi Video (MP4)
       </button>
       <button type="button" class="app-tab-btn" data-app-tab="videotools" role="tab" aria-selected="false" data-i18n="tabs.videoTools">
-        Tách / Ghép Video
+        Tách / Ghép Video &amp; Âm thanh
+      </button>
+      <button type="button" class="app-tab-btn" data-app-tab="compress" role="tab" aria-selected="false" data-i18n="tabs.compress">
+        🗜️ Nén Video &amp; Ảnh
       </button>
       <button type="button" class="app-tab-btn" data-app-tab="manga" role="tab" aria-selected="false" data-i18n="tabs.manga">
         Đổi tên Ảnh / Manga (01, 02...)
@@ -1247,6 +1250,7 @@
               <button type="button" id="vtoolsModeAudioSplitBtn" class="btn btn-secondary btn-sm" data-i18n="vtools.modeAudioSplit">🎵 Tách âm thanh</button>
               <button type="button" id="vtoolsModeAudioMergeBtn" class="btn btn-secondary btn-sm" data-i18n="vtools.modeAudioMerge">🎵 Ghép âm thanh</button>
               <button type="button" id="vtoolsModeSlideshowBtn" class="btn btn-secondary btn-sm" data-i18n="vtools.modeSlideshow">🖼️ Tạo Slideshow</button>
+              <button type="button" id="vtoolsModeSpeedBtn" class="btn btn-secondary btn-sm" data-i18n="vtools.modeSpeed">⚡ Đổi tốc độ</button>
             </div>
           </div>
 
@@ -1264,15 +1268,80 @@
               <button type="button" id="vtoolsSplitBrowseBtn" class="btn btn-secondary" data-i18n="vtools.browseVideo">
                 Chọn file video...
               </button>
+              <button type="button" id="vtoolsSplitLoadPreviewBtn" class="btn btn-secondary" data-i18n="vtools.loadPreviewBtn">
+                ▶ Xem trước &amp; Timeline
+              </button>
               <button type="submit" id="vtoolsSplitStartBtn" class="btn btn-primary" data-i18n="vtools.startSplitBtn">
                 Bắt đầu tách video
               </button>
             </div>
 
+            <div id="vtoolsEditorCard" class="vtools-editor-card hidden">
+              <div class="vtools-preview-stage">
+                <video id="vtoolsPreviewVideo" class="vtools-preview-video hidden" controls preload="metadata"></video>
+                <audio id="vtoolsPreviewAudio" class="vtools-preview-audio hidden" controls preload="metadata"></audio>
+              </div>
+
+              <div class="vtools-timeline-wrap">
+                <div class="vtools-timeline-top">
+                  <span id="vtoolsPlayheadLabel" class="mono-text">00:00.0 / 00:00.0</span>
+                  <div class="vtools-timeline-actions">
+                    <button type="button" id="vtoolsAddCutHereBtn" class="btn btn-primary btn-sm" data-i18n="vtools.addCutHere">
+                      ✂️ Đặt điểm cắt tại đây
+                    </button>
+                    <button type="button" id="vtoolsSetInBtn" class="btn btn-secondary btn-sm" data-i18n="vtools.setIn">
+                      [ Đặt điểm đầu (In)
+                    </button>
+                    <button type="button" id="vtoolsSetOutBtn" class="btn btn-secondary btn-sm" data-i18n="vtools.setOut">
+                      Đặt điểm cuối (Out) ]
+                    </button>
+                    <button type="button" id="vtoolsClearCutsBtn" class="btn btn-secondary btn-sm" data-i18n="vtools.clearCuts">
+                      Xóa điểm cắt
+                    </button>
+                  </div>
+                </div>
+
+                <div id="vtoolsTimelineTrack" class="vtools-timeline-track" title="Click để tua &amp; xem vị trí trên timeline">
+                  <div id="vtoolsTimelineSegments" class="vtools-timeline-segments"></div>
+                  <div id="vtoolsTimelineMarkers" class="vtools-timeline-markers"></div>
+                  <div id="vtoolsTimelinePlayhead" class="vtools-timeline-playhead" style="left:0%"></div>
+                </div>
+
+                <div class="vtools-manual-cut-row">
+                  <input id="vtoolsManualCutInput" type="text" class="text-input" data-i18n-placeholder="vtools.manualCutPlaceholder" placeholder="Nhập mốc thời gian (vd: 12.5 hoặc 01:25.5)" autocomplete="off" />
+                  <button type="button" id="vtoolsAddManualCutBtn" class="btn btn-secondary btn-sm" data-i18n="vtools.addManualCutBtn">+ Thêm mốc cắt</button>
+                </div>
+              </div>
+            </div>
+
             <div class="options-grid">
-              <label class="field">
+              <label id="vtoolsSplitMethodWrap" class="field">
+                <span class="field-label" data-i18n="vtools.splitMethodLabel">Chế độ tách</span>
+                <select id="vtoolsSplitMethod" class="select-input">
+                  <option value="equal" data-i18n="vtools.methodEqual">Chia đều thành N phần bằng nhau</option>
+                  <option value="custom" data-i18n="vtools.methodCustom">Tách theo điểm cắt / đoạn tùy chỉnh (Timeline)</option>
+                </select>
+              </label>
+              <label id="vtoolsSplitCountWrap" class="field">
                 <span class="field-label" data-i18n="vtools.partsCountLabel">Số lượng phần muốn tách (2–1000)</span>
                 <input id="vtoolsSplitCount" type="number" class="text-input" min="2" max="1000" step="1" value="3" />
+              </label>
+              <label class="field">
+                <span class="field-label" data-i18n="vtools.speedLabel">Tốc độ phát &amp; xuất (0.25× – 4.0×)</span>
+                <div class="inline-pair">
+                  <select id="vtoolsSpeedPreset" class="select-input">
+                    <option value="0.25">0.25× (Rất chậm)</option>
+                    <option value="0.5">0.5× (Chậm)</option>
+                    <option value="0.75">0.75×</option>
+                    <option value="1" selected>1.0× (Bình thường)</option>
+                    <option value="1.25">1.25×</option>
+                    <option value="1.5">1.5× (Nhanh)</option>
+                    <option value="2">2.0× (Gấp đôi)</option>
+                    <option value="3">3.0×</option>
+                    <option value="4">4.0×</option>
+                  </select>
+                  <input id="vtoolsSpeedCustom" type="number" class="text-input" min="0.25" max="4" step="0.05" value="1" />
+                </div>
               </label>
               <label id="vtoolsSplitAudioFormatWrap" class="field hidden">
                 <span class="field-label" data-i18n="social.audioFormatLabel">Định dạng âm thanh</span>
@@ -1300,6 +1369,7 @@
               </label>
             </div>
             <p id="vtoolsSplitPreviewHint" class="hint-text"></p>
+            <div id="vtoolsSegmentsList" class="vtools-segments-list hidden"></div>
           </form>
 
           <div id="vtoolsMergePane" class="scan-form hidden">
@@ -1466,6 +1536,181 @@
           </div>
 
           <div id="vtoolsResultList" class="job-items-list" style="margin-top:12px"></div>
+        </section>
+      </div>
+
+      <div id="compressTabPanel" class="tab-panel hidden">
+        <section class="card control-card">
+          <div class="card-header">
+            <div>
+              <h2 data-i18n="compress.title">Nén Video &amp; Ảnh giảm dung lượng</h2>
+              <p class="hint-text" data-i18n="compress.subtitle">Chọn 1 file hoặc 1 thư mục video/ảnh để nén nhẹ hơn trước khi lưu trữ, gửi đi hoặc tải lên Google Drive.</p>
+            </div>
+          </div>
+
+          <form id="compressScanForm" class="scan-form">
+            <div class="folder-input-row">
+              <input
+                id="compressTargetInput"
+                type="text"
+                class="text-input"
+                data-i18n-placeholder="compress.pathPlaceholder"
+                placeholder="Chọn 1 file video/ảnh hoặc 1 thư mục cần nén..."
+                autocomplete="off"
+                required
+              />
+              <button type="button" id="compressBrowseBtn" class="btn btn-secondary" data-i18n="printer.browseBtn">
+                Chọn file / thư mục...
+              </button>
+              <button type="submit" id="compressScanBtn" class="btn btn-primary" data-i18n="compress.scanBtn">
+                Quét file
+              </button>
+            </div>
+
+            <div class="options-grid">
+              <label class="field">
+                <span class="field-label" data-i18n="compress.mediaFilterLabel">Loại file cần quét</span>
+                <select id="compressMediaFilter" class="select-input">
+                  <option value="all" data-i18n="compress.filterAll">Cả Video &amp; Ảnh</option>
+                  <option value="video" data-i18n="compress.filterVideo">Chỉ Video</option>
+                  <option value="image" data-i18n="compress.filterImage">Chỉ Ảnh</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span class="field-label" data-i18n="compress.videoModeLabel">Mức nén Video</span>
+                <select id="compressVideoMode" class="select-input">
+                  <option value="light" data-i18n="compress.videoLight">Nhẹ — Giữ nét cao (CRF 22)</option>
+                  <option value="balanced" selected data-i18n="compress.videoBalanced">Cân bằng — Giảm ~50% (CRF 26)</option>
+                  <option value="strong" data-i18n="compress.videoStrong">Siêu nén — Giảm tối đa (CRF 30)</option>
+                  <option value="target_mb" data-i18n="compress.videoTargetMb">Nén theo dung lượng mục tiêu (MB)</option>
+                </select>
+              </label>
+
+              <label id="compressTargetMbWrap" class="field hidden">
+                <span class="field-label" data-i18n="compress.targetMbLabel">Dung lượng mục tiêu mỗi video (MB)</span>
+                <input id="compressTargetMb" type="number" class="text-input" min="1" max="4000" step="1" value="25" />
+              </label>
+
+              <label class="field">
+                <span class="field-label" data-i18n="compress.videoMaxHeightLabel">Độ phân giải Video tối đa</span>
+                <select id="compressVideoMaxHeight" class="select-input">
+                  <option value="0" data-i18n="compress.keepOriginal">Giữ nguyên gốc</option>
+                  <option value="1080">1080p (Full HD)</option>
+                  <option value="720">720p (HD)</option>
+                  <option value="480">480p (Nhẹ nhất)</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="options-grid">
+              <label class="field">
+                <span class="field-label" data-i18n="compress.imageQualityLabel">Chất lượng nén Ảnh (30–95%)</span>
+                <input id="compressImageQuality" type="number" class="text-input" min="30" max="95" step="5" value="80" />
+              </label>
+
+              <label class="field">
+                <span class="field-label" data-i18n="compress.imageFormatLabel">Định dạng Ảnh sau nén</span>
+                <select id="compressImageFormat" class="select-input">
+                  <option value="jpg" data-i18n="compress.imgJpg">JPG (Nhẹ, phổ biến)</option>
+                  <option value="webp" data-i18n="compress.imgWebp">WebP (Siêu nhẹ)</option>
+                  <option value="keep" data-i18n="compress.imgKeep">Giữ định dạng gốc</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span class="field-label" data-i18n="compress.imageMaxSideLabel">Giới hạn cạnh lớn nhất của Ảnh</span>
+                <select id="compressImageMaxSide" class="select-input">
+                  <option value="0" data-i18n="compress.keepOriginal">Giữ nguyên gốc</option>
+                  <option value="2560">2560 px</option>
+                  <option value="1920">1920 px (Full HD)</option>
+                  <option value="1280">1280 px</option>
+                  <option value="800">800 px</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="options-grid">
+              <label class="field">
+                <span class="field-label" data-i18n="compress.outputModeLabel">Nơi lưu file sau nén</span>
+                <select id="compressOutputMode" class="select-input">
+                  <option value="subfolder" data-i18n="compress.outputSubfolder">Thư mục con "compressed_media" (Giữ file gốc)</option>
+                  <option value="alongside" data-i18n="compress.outputAlongside">Cùng thư mục gốc (thêm _compressed)</option>
+                  <option value="custom" data-i18n="printer.outputCustom">Thư mục tùy chọn...</option>
+                </select>
+              </label>
+            </div>
+
+            <div id="compressCustomOutputWrap" class="folder-input-row hidden">
+              <input id="compressCustomOutputDir" type="text" class="text-input" data-i18n-placeholder="printer.customOutputPlaceholder" placeholder="Chọn thư mục lưu file đã nén..." autocomplete="off" />
+              <button type="button" id="compressCustomOutputBrowseBtn" class="btn btn-secondary" data-i18n="common.browseFolder">Chọn thư mục...</button>
+            </div>
+
+            <div class="checkbox-row">
+              <label class="checkbox-item">
+                <input id="compressIncludeSubfolders" type="checkbox" />
+                <span data-i18n="video.includeSubfolders">Quét cả thư mục con</span>
+              </label>
+              <label class="checkbox-item">
+                <input id="compressNormalizeNames" type="checkbox" checked />
+                <span data-i18n="printer.normalizeNames">Đổi tên file xuất sang không dấu</span>
+              </label>
+            </div>
+          </form>
+        </section>
+
+        <section id="compressAlertBanner" class="alert-banner hidden" role="status"></section>
+
+        <section id="compressResultsSection" class="card hidden">
+          <div class="results-header">
+            <div>
+              <h2 data-i18n="compress.step2Title">2. Chọn file cần nén</h2>
+              <p id="compressSummaryStats" class="hint-text"></p>
+            </div>
+            <div class="results-actions">
+              <button type="button" id="compressSelectAllBtn" class="btn btn-secondary btn-sm" data-i18n="common.selectAll">Chọn tất cả</button>
+              <button type="button" id="compressClearSelBtn" class="btn btn-secondary btn-sm" data-i18n="common.clearSelection">Bỏ chọn</button>
+              <button type="button" id="compressStartBtn" class="btn btn-primary" data-i18n="compress.startBtn">
+                🗜️ Bắt đầu nén
+              </button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="files-table">
+              <thead>
+                <tr>
+                  <th style="width: 36px"><input type="checkbox" id="compressMasterCheckbox" checked /></th>
+                  <th data-i18n="compress.colFile">Tên file</th>
+                  <th data-i18n="compress.colType">Loại</th>
+                  <th data-i18n="compress.colSize">Dung lượng gốc</th>
+                  <th data-i18n="compress.colInfo">Thông số</th>
+                </tr>
+              </thead>
+              <tbody id="compressTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="compressProgressCard" class="card hidden">
+          <div class="card-header">
+            <h2 data-i18n="compress.step3Title">3. Tiến trình &amp; Kết quả nén</h2>
+            <div class="progress-actions">
+              <button type="button" id="compressOpenFolderBtn" class="btn btn-secondary btn-sm hidden" data-i18n="common.openOutputFolder">
+                Mở thư mục kết quả
+              </button>
+              <button type="button" id="compressCancelBtn" class="btn btn-danger btn-sm" data-i18n="common.cancel">Hủy</button>
+            </div>
+          </div>
+
+          <div class="overall-progress-wrap">
+            <div class="progress-bar-track large">
+              <div id="compressOverallBar" class="progress-bar-fill" style="width: 0%"></div>
+            </div>
+            <span id="compressOverallLabel" class="mono-text">0%</span>
+          </div>
+
+          <div id="compressJobItemsList" class="job-items-list" style="margin-top:12px"></div>
         </section>
       </div>
 

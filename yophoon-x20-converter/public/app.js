@@ -308,16 +308,71 @@ const els = {
   failedAlertBanner: document.getElementById('failedAlertBanner'),
   failedListWrap: document.getElementById('failedListWrap'),
   videoToolsTabPanel: document.getElementById('videoToolsTabPanel'),
+  compressTabPanel: document.getElementById('compressTabPanel'),
+  compressScanForm: document.getElementById('compressScanForm'),
+  compressTargetInput: document.getElementById('compressTargetInput'),
+  compressBrowseBtn: document.getElementById('compressBrowseBtn'),
+  compressScanBtn: document.getElementById('compressScanBtn'),
+  compressMediaFilter: document.getElementById('compressMediaFilter'),
+  compressVideoMode: document.getElementById('compressVideoMode'),
+  compressTargetMbWrap: document.getElementById('compressTargetMbWrap'),
+  compressTargetMb: document.getElementById('compressTargetMb'),
+  compressVideoMaxHeight: document.getElementById('compressVideoMaxHeight'),
+  compressImageQuality: document.getElementById('compressImageQuality'),
+  compressImageFormat: document.getElementById('compressImageFormat'),
+  compressImageMaxSide: document.getElementById('compressImageMaxSide'),
+  compressOutputMode: document.getElementById('compressOutputMode'),
+  compressCustomOutputWrap: document.getElementById('compressCustomOutputWrap'),
+  compressCustomOutputDir: document.getElementById('compressCustomOutputDir'),
+  compressCustomOutputBrowseBtn: document.getElementById('compressCustomOutputBrowseBtn'),
+  compressIncludeSubfolders: document.getElementById('compressIncludeSubfolders'),
+  compressNormalizeNames: document.getElementById('compressNormalizeNames'),
+  compressAlertBanner: document.getElementById('compressAlertBanner'),
+  compressResultsSection: document.getElementById('compressResultsSection'),
+  compressSummaryStats: document.getElementById('compressSummaryStats'),
+  compressSelectAllBtn: document.getElementById('compressSelectAllBtn'),
+  compressClearSelBtn: document.getElementById('compressClearSelBtn'),
+  compressStartBtn: document.getElementById('compressStartBtn'),
+  compressMasterCheckbox: document.getElementById('compressMasterCheckbox'),
+  compressTableBody: document.getElementById('compressTableBody'),
+  compressProgressCard: document.getElementById('compressProgressCard'),
+  compressOpenFolderBtn: document.getElementById('compressOpenFolderBtn'),
+  compressCancelBtn: document.getElementById('compressCancelBtn'),
+  compressOverallBar: document.getElementById('compressOverallBar'),
+  compressOverallLabel: document.getElementById('compressOverallLabel'),
+  compressJobItemsList: document.getElementById('compressJobItemsList'),
   vtoolsModeSplitBtn: document.getElementById('vtoolsModeSplitBtn'),
   vtoolsModeMergeBtn: document.getElementById('vtoolsModeMergeBtn'),
   vtoolsModeAudioSplitBtn: document.getElementById('vtoolsModeAudioSplitBtn'),
   vtoolsModeAudioMergeBtn: document.getElementById('vtoolsModeAudioMergeBtn'),
   vtoolsModeSlideshowBtn: document.getElementById('vtoolsModeSlideshowBtn'),
+  vtoolsModeSpeedBtn: document.getElementById('vtoolsModeSpeedBtn'),
   vtoolsSplitForm: document.getElementById('vtoolsSplitForm'),
   vtoolsSplitFileInput: document.getElementById('vtoolsSplitFileInput'),
   vtoolsSplitBrowseBtn: document.getElementById('vtoolsSplitBrowseBtn'),
+  vtoolsSplitLoadPreviewBtn: document.getElementById('vtoolsSplitLoadPreviewBtn'),
   vtoolsSplitStartBtn: document.getElementById('vtoolsSplitStartBtn'),
+  vtoolsEditorCard: document.getElementById('vtoolsEditorCard'),
+  vtoolsPreviewVideo: document.getElementById('vtoolsPreviewVideo'),
+  vtoolsPreviewAudio: document.getElementById('vtoolsPreviewAudio'),
+  vtoolsPlayheadLabel: document.getElementById('vtoolsPlayheadLabel'),
+  vtoolsAddCutHereBtn: document.getElementById('vtoolsAddCutHereBtn'),
+  vtoolsSetInBtn: document.getElementById('vtoolsSetInBtn'),
+  vtoolsSetOutBtn: document.getElementById('vtoolsSetOutBtn'),
+  vtoolsClearCutsBtn: document.getElementById('vtoolsClearCutsBtn'),
+  vtoolsTimelineTrack: document.getElementById('vtoolsTimelineTrack'),
+  vtoolsTimelineSegments: document.getElementById('vtoolsTimelineSegments'),
+  vtoolsTimelineMarkers: document.getElementById('vtoolsTimelineMarkers'),
+  vtoolsTimelinePlayhead: document.getElementById('vtoolsTimelinePlayhead'),
+  vtoolsManualCutInput: document.getElementById('vtoolsManualCutInput'),
+  vtoolsAddManualCutBtn: document.getElementById('vtoolsAddManualCutBtn'),
+  vtoolsSplitMethodWrap: document.getElementById('vtoolsSplitMethodWrap'),
+  vtoolsSplitMethod: document.getElementById('vtoolsSplitMethod'),
+  vtoolsSplitCountWrap: document.getElementById('vtoolsSplitCountWrap'),
   vtoolsSplitCount: document.getElementById('vtoolsSplitCount'),
+  vtoolsSpeedPreset: document.getElementById('vtoolsSpeedPreset'),
+  vtoolsSpeedCustom: document.getElementById('vtoolsSpeedCustom'),
+  vtoolsSegmentsList: document.getElementById('vtoolsSegmentsList'),
   vtoolsSplitAudioFormatWrap: document.getElementById('vtoolsSplitAudioFormatWrap'),
   vtoolsSplitAudioFormat: document.getElementById('vtoolsSplitAudioFormat'),
   vtoolsSplitOutputDir: document.getElementById('vtoolsSplitOutputDir'),
@@ -506,7 +561,7 @@ function renderDevice() {
   document.getElementById('x20ImagePolicy').classList.toggle('hidden', k8 || isPrinter);
   document.querySelector('.app-tabs').classList.toggle('hidden', isPrinter);
   if (isPrinter) {
-    for (const key of ['videoTabPanel', 'videoToolsTabPanel', 'mangaTabPanel', 'pdfTabPanel', 'comicTabPanel', 'socialTabPanel', 'duplicatesTabPanel', 'failedTabPanel', 'vaultTabPanel']) {
+    for (const key of ['videoTabPanel', 'videoToolsTabPanel', 'compressTabPanel', 'mangaTabPanel', 'pdfTabPanel', 'comicTabPanel', 'socialTabPanel', 'duplicatesTabPanel', 'failedTabPanel', 'vaultTabPanel']) {
       els[key].classList.add('hidden');
     }
     els.printerTabPanel.classList.remove('hidden');
@@ -3378,6 +3433,7 @@ function switchAppTab(tabName) {
   });
   els.videoTabPanel.classList.toggle('hidden', tabName !== 'video');
   els.videoToolsTabPanel.classList.toggle('hidden', tabName !== 'videotools');
+  els.compressTabPanel.classList.toggle('hidden', tabName !== 'compress');
   els.mangaTabPanel.classList.toggle('hidden', tabName !== 'manga');
   els.pdfTabPanel.classList.toggle('hidden', tabName !== 'pdf');
   els.comicTabPanel.classList.toggle('hidden', tabName !== 'comic');
@@ -4449,6 +4505,31 @@ const FEATURE_CATALOG = [
     }
   },
   {
+    id: 'compress-media',
+    title: () => t('tabs.compress'),
+    desc: () => t('compress.subtitle'),
+    tag: () => t('search.tagTab'),
+    keywords: 'nen video nen anh compress giam dung luong crf webp jpg mp4',
+    run: () => {
+      if (state.deviceId === 'printer') selectDevice('x20');
+      switchAppTab('compress');
+      setTimeout(() => els.compressTargetInput?.focus(), 60);
+    }
+  },
+  {
+    id: 'speed-tool',
+    title: () => 'Điều chỉnh tốc độ Video & Âm thanh (0.25× – 4.0×)',
+    desc: () => 'Tăng tốc hoặc làm chậm video / nhạc / podcast, nghe xem trước trực tiếp tốc độ mới',
+    tag: () => t('search.tagTab'),
+    keywords: 'toc do speed nhanh cham tua video am thanh 0.5x 1.5x 2x',
+    run: () => {
+      if (state.deviceId === 'printer') selectDevice('x20');
+      switchAppTab('videotools');
+      if (typeof setVideoToolsMode === 'function') setVideoToolsMode('speed');
+      setTimeout(() => els.vtoolsSplitFileInput?.focus(), 60);
+    }
+  },
+  {
     id: 'k8-split',
     title: () => 'Chia nhỏ Video thành nhiều phần (Benjie K8)',
     desc: () => 'Chia video dài thành 2–1000 phần bằng nhau dạng AMV / AVI',
@@ -5061,36 +5142,47 @@ let vtoolsPollTimer = null;
 let vtoolsDragIdx = null;
 
 function isAudioToolsMode() {
-  return vtoolsMode === 'audio_split' || vtoolsMode === 'audio_merge';
+  if (vtoolsMode === 'audio_split' || vtoolsMode === 'audio_merge') return true;
+  if (vtoolsMode === 'speed') {
+    const val = (els.vtoolsSplitFileInput?.value || '').trim().toLowerCase();
+    return VTOOLS_AUDIO_EXTS.some((ext) => val.endsWith(ext) && ext !== '.webm');
+  }
+  return false;
 }
 
 function setVideoToolsMode(mode) {
-  const valid = ['split', 'merge', 'audio_split', 'audio_merge', 'slideshow'];
+  const valid = ['split', 'merge', 'audio_split', 'audio_merge', 'slideshow', 'speed'];
   const prevIsAudio = isAudioToolsMode();
   vtoolsMode = valid.includes(mode) ? mode : 'split';
-  const isSplit = vtoolsMode === 'split' || vtoolsMode === 'audio_split';
+  const isSplitOrSpeed = vtoolsMode === 'split' || vtoolsMode === 'audio_split' || vtoolsMode === 'speed';
+  const isSpeed = vtoolsMode === 'speed';
   const isSlideshow = vtoolsMode === 'slideshow';
   const isAudio = isAudioToolsMode();
 
   if (prevIsAudio !== isAudio) {
     vtoolsMergeItems = [];
+    if (typeof resetVtoolsEditor === 'function') resetVtoolsEditor();
     if (els.vtoolsMergeOutName) {
       els.vtoolsMergeOutName.value = isAudio ? 'merged_audio' : 'merged_video';
     }
   }
 
-  els.vtoolsSplitForm?.classList.toggle('hidden', !isSplit);
-  els.vtoolsMergePane?.classList.toggle('hidden', isSplit || isSlideshow);
+  els.vtoolsSplitForm?.classList.toggle('hidden', !isSplitOrSpeed);
+  els.vtoolsMergePane?.classList.toggle('hidden', isSplitOrSpeed || isSlideshow);
   els.vtoolsSlideshowPane?.classList.toggle('hidden', !isSlideshow);
-  els.vtoolsSplitAudioFormatWrap?.classList.toggle('hidden', vtoolsMode !== 'audio_split');
+  els.vtoolsSplitAudioFormatWrap?.classList.toggle('hidden', vtoolsMode !== 'audio_split' && !(isSpeed && isAudio));
   els.vtoolsMergeAudioFormatWrap?.classList.toggle('hidden', vtoolsMode !== 'audio_merge');
+  els.vtoolsSplitMethodWrap?.classList.toggle('hidden', isSpeed);
+  els.vtoolsSplitCountWrap?.classList.toggle('hidden', isSpeed || (els.vtoolsSplitMethod?.value === 'custom'));
+  els.vtoolsSplitFastCopy?.closest('.checkbox-row')?.classList.toggle('hidden', isSpeed);
 
   const btnMap = [
     [els.vtoolsModeSplitBtn, 'split'],
     [els.vtoolsModeMergeBtn, 'merge'],
     [els.vtoolsModeAudioSplitBtn, 'audio_split'],
     [els.vtoolsModeAudioMergeBtn, 'audio_merge'],
-    [els.vtoolsModeSlideshowBtn, 'slideshow']
+    [els.vtoolsModeSlideshowBtn, 'slideshow'],
+    [els.vtoolsModeSpeedBtn, 'speed']
   ];
   for (const [btn, key] of btnMap) {
     if (!btn) continue;
@@ -5100,13 +5192,19 @@ function setVideoToolsMode(mode) {
   }
 
   if (els.vtoolsSplitFileInput) {
-    els.vtoolsSplitFileInput.placeholder = t(isAudio ? 'vtools.splitAudioPlaceholder' : 'vtools.splitFilePlaceholder');
+    els.vtoolsSplitFileInput.placeholder = t(
+      isSpeed ? 'vtools.speedFilePlaceholder' : isAudio ? 'vtools.splitAudioPlaceholder' : 'vtools.splitFilePlaceholder'
+    );
   }
   if (els.vtoolsSplitBrowseBtn) {
-    els.vtoolsSplitBrowseBtn.textContent = t(isAudio ? 'vtools.browseAudio' : 'vtools.browseVideo');
+    els.vtoolsSplitBrowseBtn.textContent = t(
+      isSpeed ? 'vtools.browseMedia' : isAudio ? 'vtools.browseAudio' : 'vtools.browseVideo'
+    );
   }
   if (els.vtoolsSplitStartBtn) {
-    els.vtoolsSplitStartBtn.textContent = t(isAudio ? 'vtools.startAudioSplitBtn' : 'vtools.startSplitBtn');
+    els.vtoolsSplitStartBtn.textContent = t(
+      isSpeed ? 'vtools.startSpeedBtn' : isAudio ? 'vtools.startAudioSplitBtn' : 'vtools.startSplitBtn'
+    );
   }
   if (els.vtoolsMergeFolderInput) {
     els.vtoolsMergeFolderInput.placeholder = t(isAudio ? 'vtools.mergeAudioPlaceholder' : 'vtools.mergeFolderPlaceholder');
@@ -5274,8 +5372,8 @@ function renderVtoolsJobState(job) {
           <span class="status-pill status-ok">${escapeHtml(`${(p.sizeBytes / (1024 * 1024)).toFixed(2)} MB`)}</span>
         </div>
       `).join('');
-    } else if ((job.mode === 'merge' || job.mode === 'audio_merge' || job.mode === 'slideshow') && job.outputPath) {
-      const extBadge = job.mode === 'audio_merge' ? 'AUDIO' : 'MP4';
+    } else if ((job.mode === 'merge' || job.mode === 'audio_merge' || job.mode === 'slideshow' || job.mode === 'speed') && job.outputPath) {
+      const extBadge = job.mode === 'audio_merge' ? 'AUDIO' : job.mode === 'speed' ? 'OUTPUT' : 'MP4';
       els.vtoolsResultList.innerHTML = `
         <div class="job-item-row">
           <div class="mono-text">${escapeHtml(job.outputPath)}</div>
@@ -5292,7 +5390,9 @@ function renderVtoolsJobState(job) {
       ? `${t('vtools.splitDone')}: ${job.parts.length} file tại ${job.outputFolder}`
       : job.mode === 'slideshow'
         ? `${t('vtools.slideshowDone')} ${job.outputPath}`
-        : `${t(job.mode === 'audio_merge' ? 'vtools.mergeAudioDone' : 'vtools.mergeDone')} ${job.outputPath}`;
+        : job.mode === 'speed'
+          ? `${t('vtools.speedDone')} ${job.outputPath}`
+          : `${t(job.mode === 'audio_merge' ? 'vtools.mergeAudioDone' : 'vtools.mergeDone')} ${job.outputPath}`;
     showVtoolsBanner('ok', msg);
   } else if (job.status === 'failed') {
     showVtoolsBanner('err', job.error || 'Lỗi xử lý video');
@@ -5337,6 +5437,7 @@ els.vtoolsModeMergeBtn?.addEventListener('click', () => setVideoToolsMode('merge
 els.vtoolsModeAudioSplitBtn?.addEventListener('click', () => setVideoToolsMode('audio_split'));
 els.vtoolsModeAudioMergeBtn?.addEventListener('click', () => setVideoToolsMode('audio_merge'));
 els.vtoolsModeSlideshowBtn?.addEventListener('click', () => setVideoToolsMode('slideshow'));
+els.vtoolsModeSpeedBtn?.addEventListener('click', () => setVideoToolsMode('speed'));
 
 let vtoolsSlideItems = [];
 let vtoolsSlideDragIdx = null;
@@ -5505,22 +5606,331 @@ els.vtoolsSlideStartBtn?.addEventListener('click', async () => {
 renderVtoolsSlideList();
 
 els.vtoolsSplitBrowseBtn?.addEventListener('click', () => {
+  const exts = vtoolsMode === 'speed'
+    ? [...VTOOLS_VIDEO_EXTS, ...VTOOLS_AUDIO_EXTS]
+    : isAudioToolsMode()
+      ? VTOOLS_AUDIO_EXTS
+      : VTOOLS_VIDEO_EXTS;
   openFolderModal(els.vtoolsSplitFileInput, {
-    extensions: isAudioToolsMode() ? VTOOLS_AUDIO_EXTS : VTOOLS_VIDEO_EXTS
+    extensions: exts,
+    onSelectFile: (filePath) => {
+      els.vtoolsSplitFileInput.value = filePath;
+      if (vtoolsMode === 'speed') setVideoToolsMode('speed');
+      void loadVtoolsSplitPreview();
+    }
   });
 });
+
+function syncVtoolsSpeed(val) {
+  const num = Math.min(4, Math.max(0.25, Number(val) || 1));
+  if (els.vtoolsSpeedCustom) els.vtoolsSpeedCustom.value = String(num);
+  if (els.vtoolsSpeedPreset) {
+    const match = Array.from(els.vtoolsSpeedPreset.options).some((o) => Number(o.value) === num);
+    if (match) els.vtoolsSpeedPreset.value = String(num);
+  }
+  if (els.vtoolsPreviewVideo) els.vtoolsPreviewVideo.playbackRate = num;
+  if (els.vtoolsPreviewAudio) els.vtoolsPreviewAudio.playbackRate = num;
+}
+els.vtoolsSpeedPreset?.addEventListener('change', () => syncVtoolsSpeed(els.vtoolsSpeedPreset.value));
+els.vtoolsSpeedCustom?.addEventListener('input', () => syncVtoolsSpeed(els.vtoolsSpeedCustom.value));
 els.vtoolsSplitOutBrowseBtn?.addEventListener('click', () => {
   openFolderModal(els.vtoolsSplitOutputDir);
+});
+
+let vtoolsMediaDuration = 0;
+let vtoolsCutPoints = [];
+let vtoolsExcludedSegments = new Set();
+let vtoolsPreviewStopAt = null;
+
+function getActivePreviewEl() {
+  return isAudioToolsMode() ? els.vtoolsPreviewAudio : els.vtoolsPreviewVideo;
+}
+
+function formatTimeDetailed(sec) {
+  const s = Math.max(0, Number(sec) || 0);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const rem = (s % 60).toFixed(1).padStart(4, '0');
+  return h > 0
+    ? `${h}:${String(m).padStart(2, '0')}:${rem}`
+    : `${String(m).padStart(2, '0')}:${rem}`;
+}
+
+function parseTimestampInput(raw) {
+  const str = String(raw || '').trim();
+  if (!str) return null;
+  if (/^\d+(?:\.\d+)?$/.test(str)) return Number(str);
+  const parts = str.split(':').map(Number);
+  if (parts.some((n) => !Number.isFinite(n) || n < 0)) return null;
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  return null;
+}
+
+function computeVtoolsSegments() {
+  const dur = vtoolsMediaDuration;
+  if (!(dur > 0)) return [];
+  const method = els.vtoolsSplitMethod?.value || 'equal';
+  if (method === 'equal') {
+    const n = Math.max(2, Math.min(1000, Number(els.vtoolsSplitCount?.value) || 3));
+    const step = dur / n;
+    return Array.from({ length: n }, (_, i) => ({
+      index: i,
+      startSec: Number((i * step).toFixed(3)),
+      endSec: Number((i === n - 1 ? dur : (i + 1) * step).toFixed(3)),
+      included: true
+    }));
+  }
+  const bounds = [0, ...vtoolsCutPoints.filter((c) => c > 0.05 && c < dur - 0.05), dur];
+  const segments = [];
+  for (let i = 0; i < bounds.length - 1; i += 1) {
+    segments.push({
+      index: i,
+      startSec: Number(bounds[i].toFixed(3)),
+      endSec: Number(bounds[i + 1].toFixed(3)),
+      included: !vtoolsExcludedSegments.has(i)
+    });
+  }
+  return segments;
+}
+
+function renderVtoolsTimelineAndSegments() {
+  const dur = vtoolsMediaDuration;
+  const method = els.vtoolsSplitMethod?.value || 'equal';
+  const isCustom = method === 'custom';
+  els.vtoolsSplitCountWrap?.classList.toggle('hidden', isCustom || vtoolsMode === 'speed');
+  els.vtoolsSegmentsList?.classList.toggle('hidden', !(dur > 0) || vtoolsMode === 'speed');
+
+  const segments = computeVtoolsSegments();
+  if (els.vtoolsTimelineSegments && dur > 0) {
+    els.vtoolsTimelineSegments.innerHTML = segments.map((seg, i) => {
+      const pct = ((seg.endSec - seg.startSec) / dur) * 100;
+      return `<div class="vtools-tl-seg ${seg.included ? 'included' : 'excluded'}" style="width:${pct.toFixed(3)}%">${String(i + 1).padStart(2, '0')}</div>`;
+    }).join('');
+  }
+
+  if (els.vtoolsTimelineMarkers && dur > 0) {
+    const markers = isCustom ? vtoolsCutPoints : segments.slice(0, -1).map((s) => s.endSec);
+    els.vtoolsTimelineMarkers.innerHTML = markers.map((tSec) => {
+      const leftPct = Math.min(100, Math.max(0, (tSec / dur) * 100));
+      return `<div class="vtools-tl-marker" style="left:${leftPct.toFixed(3)}%"></div>`;
+    }).join('');
+  }
+
+  if (els.vtoolsSegmentsList && dur > 0) {
+    els.vtoolsSegmentsList.innerHTML = segments.map((seg, idx) => {
+      const segDur = seg.endSec - seg.startSec;
+      return `
+        <div class="vtools-seg-row">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            ${isCustom ? `<input type="checkbox" class="vtools-seg-check" data-seg-idx="${idx}" ${seg.included ? 'checked' : ''} title="${escapeHtml(t('vtools.keepSegLabel'))}" />` : ''}
+            <span class="vtools-order-badge">${String(idx + 1).padStart(2, '0')}</span>
+            <span class="mono-text">${escapeHtml(`${formatTimeDetailed(seg.startSec)} → ${formatTimeDetailed(seg.endSec)}`)}</span>
+            <span class="hint-text">(${segDur.toFixed(1)}s)</span>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button type="button" class="btn btn-secondary btn-sm vtools-seg-preview" data-start="${seg.startSec}" data-end="${seg.endSec}">${escapeHtml(t('vtools.previewSegBtn'))}</button>
+            ${isCustom && idx < segments.length - 1 ? `<button type="button" class="btn btn-secondary btn-sm vtools-seg-delcut" data-cut="${seg.endSec}">${escapeHtml(t('vtools.removeCutBtn'))}</button>` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    els.vtoolsSegmentsList.querySelectorAll('.vtools-seg-check').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        const i = Number(cb.dataset.segIdx);
+        if (cb.checked) vtoolsExcludedSegments.delete(i);
+        else vtoolsExcludedSegments.add(i);
+        renderVtoolsTimelineAndSegments();
+      });
+    });
+
+    els.vtoolsSegmentsList.querySelectorAll('.vtools-seg-preview').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mediaEl = getActivePreviewEl();
+        if (!mediaEl) return;
+        const start = Number(btn.dataset.start);
+        const end = Number(btn.dataset.end);
+        vtoolsPreviewStopAt = end;
+        mediaEl.currentTime = start;
+        void mediaEl.play();
+      });
+    });
+
+    els.vtoolsSegmentsList.querySelectorAll('.vtools-seg-delcut').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const cutVal = Number(btn.dataset.cut);
+        vtoolsCutPoints = vtoolsCutPoints.filter((c) => Math.abs(c - cutVal) > 0.02);
+        vtoolsExcludedSegments.clear();
+        renderVtoolsTimelineAndSegments();
+      });
+    });
+  }
+}
+
+function resetVtoolsEditor() {
+  vtoolsMediaDuration = 0;
+  vtoolsCutPoints = [];
+  vtoolsExcludedSegments.clear();
+  vtoolsPreviewStopAt = null;
+  els.vtoolsEditorCard?.classList.add('hidden');
+  els.vtoolsSegmentsList?.classList.add('hidden');
+  if (els.vtoolsPreviewVideo) { els.vtoolsPreviewVideo.pause(); els.vtoolsPreviewVideo.removeAttribute('src'); els.vtoolsPreviewVideo.classList.add('hidden'); }
+  if (els.vtoolsPreviewAudio) { els.vtoolsPreviewAudio.pause(); els.vtoolsPreviewAudio.removeAttribute('src'); els.vtoolsPreviewAudio.classList.add('hidden'); }
+}
+
+function addCutPoint(sec) {
+  if (!(vtoolsMediaDuration > 0)) return;
+  const clamped = Number(Math.min(vtoolsMediaDuration - 0.05, Math.max(0.05, sec)).toFixed(3));
+  if (vtoolsCutPoints.some((c) => Math.abs(c - clamped) < 0.08)) return;
+  vtoolsCutPoints.push(clamped);
+  vtoolsCutPoints.sort((a, b) => a - b);
+  vtoolsExcludedSegments.clear();
+  if (els.vtoolsSplitMethod) els.vtoolsSplitMethod.value = 'custom';
+  renderVtoolsTimelineAndSegments();
+}
+
+async function loadVtoolsSplitPreview() {
+  const filePath = els.vtoolsSplitFileInput?.value.trim();
+  if (!filePath) return;
+  hideVtoolsBanner();
+  const isAudio = isAudioToolsMode();
+  try {
+    const endpoint = isAudio ? '/api/video-tools/inspect-audio' : '/api/video-tools/inspect';
+    const info = await apiJson(endpoint, {
+      method: 'POST',
+      body: JSON.stringify({ filePath })
+    });
+    vtoolsMediaDuration = Number(info.duration) || 0;
+    vtoolsCutPoints = [];
+    vtoolsExcludedSegments.clear();
+    vtoolsPreviewStopAt = null;
+
+    const mediaUrl = `/api/video-tools/media?path=${encodeURIComponent(info.filePath)}`;
+    els.vtoolsEditorCard?.classList.remove('hidden');
+    if (isAudio) {
+      els.vtoolsPreviewVideo?.classList.add('hidden');
+      els.vtoolsPreviewAudio?.classList.remove('hidden');
+      els.vtoolsPreviewAudio.src = mediaUrl;
+    } else {
+      els.vtoolsPreviewAudio?.classList.add('hidden');
+      els.vtoolsPreviewVideo?.classList.remove('hidden');
+      els.vtoolsPreviewVideo.src = mediaUrl;
+    }
+    if (els.vtoolsPlayheadLabel) {
+      els.vtoolsPlayheadLabel.textContent = `00:00.0 / ${formatTimeDetailed(vtoolsMediaDuration)}`;
+    }
+    syncVtoolsSpeed(els.vtoolsSpeedCustom?.value || 1);
+    if (els.vtoolsTimelinePlayhead) els.vtoolsTimelinePlayhead.style.left = '0%';
+    renderVtoolsTimelineAndSegments();
+  } catch (err) {
+    showVtoolsBanner('err', err.message);
+  }
+}
+
+for (const mediaEl of [els.vtoolsPreviewVideo, els.vtoolsPreviewAudio]) {
+  mediaEl?.addEventListener('timeupdate', () => {
+    const dur = vtoolsMediaDuration || mediaEl.duration || 0;
+    const cur = mediaEl.currentTime || 0;
+    if (vtoolsPreviewStopAt !== null && cur >= vtoolsPreviewStopAt) {
+      mediaEl.pause();
+      vtoolsPreviewStopAt = null;
+    }
+    if (els.vtoolsPlayheadLabel) {
+      els.vtoolsPlayheadLabel.textContent = `${formatTimeDetailed(cur)} / ${formatTimeDetailed(dur)}`;
+    }
+    if (els.vtoolsTimelinePlayhead && dur > 0) {
+      els.vtoolsTimelinePlayhead.style.left = `${Math.min(100, (cur / dur) * 100).toFixed(2)}%`;
+    }
+  });
+}
+
+els.vtoolsTimelineTrack?.addEventListener('click', (e) => {
+  if (!(vtoolsMediaDuration > 0)) return;
+  const rect = els.vtoolsTimelineTrack.getBoundingClientRect();
+  const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+  const targetSec = ratio * vtoolsMediaDuration;
+  const mediaEl = getActivePreviewEl();
+  vtoolsPreviewStopAt = null;
+  if (mediaEl) mediaEl.currentTime = targetSec;
+});
+
+els.vtoolsSplitLoadPreviewBtn?.addEventListener('click', () => void loadVtoolsSplitPreview());
+els.vtoolsSplitMethod?.addEventListener('change', renderVtoolsTimelineAndSegments);
+els.vtoolsSplitCount?.addEventListener('input', renderVtoolsTimelineAndSegments);
+els.vtoolsAddCutHereBtn?.addEventListener('click', () => {
+  const mediaEl = getActivePreviewEl();
+  addCutPoint(mediaEl?.currentTime || 0);
+});
+els.vtoolsSetInBtn?.addEventListener('click', () => {
+  const cur = getActivePreviewEl()?.currentTime || 0;
+  if (cur > 0.05) {
+    addCutPoint(cur);
+    vtoolsExcludedSegments.add(0);
+    renderVtoolsTimelineAndSegments();
+  }
+});
+els.vtoolsSetOutBtn?.addEventListener('click', () => {
+  const cur = getActivePreviewEl()?.currentTime || 0;
+  if (cur > 0.05 && cur < vtoolsMediaDuration - 0.05) {
+    addCutPoint(cur);
+    const segs = computeVtoolsSegments();
+    if (segs.length > 0) vtoolsExcludedSegments.add(segs.length - 1);
+    renderVtoolsTimelineAndSegments();
+  }
+});
+els.vtoolsClearCutsBtn?.addEventListener('click', () => {
+  vtoolsCutPoints = [];
+  vtoolsExcludedSegments.clear();
+  renderVtoolsTimelineAndSegments();
+});
+els.vtoolsAddManualCutBtn?.addEventListener('click', () => {
+  const sec = parseTimestampInput(els.vtoolsManualCutInput?.value);
+  if (sec !== null) {
+    addCutPoint(sec);
+    els.vtoolsManualCutInput.value = '';
+  }
 });
 
 els.vtoolsSplitForm?.addEventListener('submit', async (e) => {
   e.preventDefault();
   const filePath = els.vtoolsSplitFileInput.value.trim();
   const partsCount = Number(els.vtoolsSplitCount.value);
+  const method = els.vtoolsSplitMethod?.value || 'equal';
   if (!filePath) return;
   hideVtoolsBanner();
+
+  let customRanges = null;
+  if (method === 'custom') {
+    const segs = computeVtoolsSegments().filter((s) => s.included);
+    if (segs.length === 0) {
+      showVtoolsBanner('warn', 'Chưa có đoạn nào được chọn để tách. Hãy đặt điểm cắt hoặc chọn ít nhất 1 đoạn.');
+      return;
+    }
+    customRanges = segs.map((s) => ({ startSec: s.startSec, endSec: s.endSec }));
+  }
+
+  const speed = Math.min(4, Math.max(0.25, Number(els.vtoolsSpeedCustom?.value) || 1));
+
   els.vtoolsSplitStartBtn.disabled = true;
   try {
+    if (vtoolsMode === 'speed') {
+      const job = await apiJson('/api/video-tools/speed', {
+        method: 'POST',
+        body: JSON.stringify({
+          filePath,
+          speed,
+          outputDir: els.vtoolsSplitOutputDir.value.trim(),
+          outputFormat: els.vtoolsSplitAudioFormat?.value || 'mp3'
+        })
+      });
+      vtoolsActiveJobId = job.id;
+      renderVtoolsJobState(job);
+      subscribeVtoolsJob(job.id);
+      els.vtoolsProgressCard?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+
     const isAudio = vtoolsMode === 'audio_split';
     const endpoint = isAudio ? '/api/video-tools/split-audio' : '/api/video-tools/split';
     const job = await apiJson(endpoint, {
@@ -5528,6 +5938,8 @@ els.vtoolsSplitForm?.addEventListener('submit', async (e) => {
       body: JSON.stringify({
         filePath,
         partsCount,
+        ...(customRanges ? { customRanges } : {}),
+        speed,
         outputDir: els.vtoolsSplitOutputDir.value.trim(),
         ...(isAudio ? { outputFormat: els.vtoolsSplitAudioFormat?.value || 'mp3' } : {}),
         fastCopy: els.vtoolsSplitFastCopy.checked
@@ -5649,3 +6061,309 @@ els.vtoolsOpenFolderBtn?.addEventListener('click', async () => {
 
 setVideoToolsMode('split');
 renderVtoolsMergeList();
+
+/* Video & Image Compression Tab */
+let compressScanResult = null;
+const selectedCompressPaths = new Set();
+let compressActiveJobId = null;
+let compressOutputFolder = null;
+let compressEventSource = null;
+let compressPollTimer = null;
+
+function formatBytesHuman(bytes) {
+  const b = Number(bytes) || 0;
+  if (b < 1024) return `${b} B`;
+  if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+  if (b < 1024 * 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+  return `${(b / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+function updateCompressFormVisibility() {
+  els.compressTargetMbWrap?.classList.toggle('hidden', els.compressVideoMode?.value !== 'target_mb');
+  els.compressCustomOutputWrap?.classList.toggle('hidden', els.compressOutputMode?.value !== 'custom');
+}
+els.compressVideoMode?.addEventListener('change', updateCompressFormVisibility);
+els.compressOutputMode?.addEventListener('change', updateCompressFormVisibility);
+updateCompressFormVisibility();
+
+function showCompressBanner(kind, msg) {
+  if (!els.compressAlertBanner) return;
+  els.compressAlertBanner.className = `alert-banner ${kind}`;
+  els.compressAlertBanner.textContent = msg;
+  els.compressAlertBanner.classList.remove('hidden');
+}
+
+function hideCompressBanner() {
+  els.compressAlertBanner?.classList.add('hidden');
+}
+
+function updateCompressSelectionUI() {
+  if (!compressScanResult) return;
+  const total = compressScanResult.items.length;
+  const sel = compressScanResult.items.filter((i) => selectedCompressPaths.has(i.filePath)).length;
+  if (els.compressMasterCheckbox) {
+    els.compressMasterCheckbox.checked = total > 0 && sel === total;
+    els.compressMasterCheckbox.indeterminate = sel > 0 && sel < total;
+  }
+  if (els.compressStartBtn) els.compressStartBtn.disabled = sel === 0;
+}
+
+function renderCompressResults(scan) {
+  els.compressResultsSection?.classList.remove('hidden');
+  if (els.compressSummaryStats) {
+    els.compressSummaryStats.textContent = `${scan.totalFiles} file (${scan.videoCount} video, ${scan.imageCount} ảnh) · ${formatBytesHuman(scan.totalBytes)}`;
+  }
+
+  if (scan.items.length === 0) {
+    els.compressTableBody.innerHTML = `<tr><td colspan="5" class="hint-text">${escapeHtml(t('compress.noFiles'))}</td></tr>`;
+    updateCompressSelectionUI();
+    return;
+  }
+
+  els.compressTableBody.innerHTML = scan.items.map((item) => {
+    const checked = selectedCompressPaths.has(item.filePath);
+    const infoText = item.kind === 'video'
+      ? `${item.width}×${item.height} · ${formatDurationSec(item.duration)}`
+      : 'Ảnh';
+    const badge = item.kind === 'video'
+      ? '<span class="status-pill status-info">VIDEO</span>'
+      : '<span class="status-pill status-ok">IMAGE</span>';
+    return `
+      <tr>
+        <td><input type="checkbox" class="compress-row-cb" data-path="${escapeHtml(item.filePath)}" ${checked ? 'checked' : ''} /></td>
+        <td class="mono-text">${escapeHtml(item.relativePath)}</td>
+        <td>${badge}</td>
+        <td class="mono-text">${escapeHtml(formatBytesHuman(item.sizeBytes))}</td>
+        <td class="hint-text">${escapeHtml(infoText)}</td>
+      </tr>
+    `;
+  }).join('');
+
+  els.compressTableBody.querySelectorAll('.compress-row-cb').forEach((cb) => {
+    cb.addEventListener('change', () => {
+      if (cb.checked) selectedCompressPaths.add(cb.dataset.path);
+      else selectedCompressPaths.delete(cb.dataset.path);
+      updateCompressSelectionUI();
+    });
+  });
+
+  updateCompressSelectionUI();
+}
+
+function stopCompressSubscription() {
+  if (compressEventSource) {
+    compressEventSource.close();
+    compressEventSource = null;
+  }
+  if (compressPollTimer) {
+    clearInterval(compressPollTimer);
+    compressPollTimer = null;
+  }
+}
+
+function renderCompressJobState(job) {
+  els.compressProgressCard?.classList.remove('hidden');
+  if (els.compressOverallBar) els.compressOverallBar.style.width = `${job.overallPercent || 0}%`;
+  if (els.compressOverallLabel) els.compressOverallLabel.textContent = `${job.overallPercent || 0}%`;
+
+  const finished = ['completed', 'completed_with_errors', 'failed', 'cancelled'].includes(job.status);
+  if (els.compressCancelBtn) els.compressCancelBtn.disabled = finished || job.status === 'cancelling';
+
+  if (finished && job.outputRoot && job.completedCount > 0) {
+    compressOutputFolder = job.outputRoot;
+    els.compressOpenFolderBtn?.classList.remove('hidden');
+  } else {
+    els.compressOpenFolderBtn?.classList.add('hidden');
+  }
+
+  if (els.compressJobItemsList) {
+    els.compressJobItemsList.innerHTML = job.items.map((item) => {
+      const statusMap = {
+        pending: ['status-neutral', t('job.status.pending')],
+        running: ['status-warn', `${item.percent || 0}%`],
+        done: ['status-ok', t('job.status.done')],
+        failed: ['status-err', item.error || t('job.status.failed')],
+        cancelled: ['status-neutral', t('job.status.cancelled')]
+      };
+      const [cls, label] = statusMap[item.status] || ['status-neutral', item.status];
+      let sizeDelta = formatBytesHuman(item.beforeBytes);
+      if (item.status === 'done' && item.afterBytes > 0) {
+        const savedPct = item.beforeBytes > 0
+          ? Math.round(((item.beforeBytes - item.afterBytes) / item.beforeBytes) * 100)
+          : 0;
+        sizeDelta = `${formatBytesHuman(item.beforeBytes)} → ${formatBytesHuman(item.afterBytes)} (${savedPct >= 0 ? `-${savedPct}%` : `+${Math.abs(savedPct)}%`})`;
+      }
+      return `
+        <div class="job-item-row">
+          <div>
+            <div class="mono-text">${escapeHtml(item.relativePath)}</div>
+            <div class="hint-text">${escapeHtml(sizeDelta)}</div>
+          </div>
+          <span class="status-pill ${cls}">${escapeHtml(label)}</span>
+        </div>
+      `;
+    }).join('');
+  }
+
+  if (job.status === 'completed' || job.status === 'completed_with_errors') {
+    const saved = Math.max(0, (job.totalBeforeBytes || 0) - (job.totalAfterBytes || 0));
+    const pct = job.totalBeforeBytes > 0 ? Math.round((saved / job.totalBeforeBytes) * 100) : 0;
+    showCompressBanner(
+      job.status === 'completed' ? 'ok' : 'warn',
+      `${t('compress.doneSummary')} ${formatBytesHuman(saved)} (-${pct}%) · ${job.outputRoot}`
+    );
+  } else if (job.status === 'failed') {
+    showCompressBanner('err', t('printer.exportFailed'));
+  } else if (job.status === 'cancelled') {
+    showCompressBanner('warn', t('vtools.cancelled'));
+  }
+}
+
+els.compressBrowseBtn?.addEventListener('click', () => {
+  openFolderModal(els.compressTargetInput, {
+    extensions: [...VTOOLS_VIDEO_EXTS, ...PRINTER_IMAGE_EXTS]
+  });
+});
+els.compressCustomOutputBrowseBtn?.addEventListener('click', () => {
+  openFolderModal(els.compressCustomOutputDir);
+});
+
+els.compressScanForm?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const targetPath = els.compressTargetInput.value.trim();
+  if (!targetPath) return;
+  hideCompressBanner();
+  els.compressScanBtn.disabled = true;
+  try {
+    const scan = await apiJson('/api/compress/scan', {
+      method: 'POST',
+      body: JSON.stringify({
+        targetPath,
+        includeSubfolders: els.compressIncludeSubfolders.checked,
+        mediaFilter: els.compressMediaFilter.value,
+        outputMode: els.compressOutputMode.value,
+        customOutputDir: els.compressCustomOutputDir.value.trim()
+      })
+    });
+    compressScanResult = scan;
+    selectedCompressPaths.clear();
+    for (const item of scan.items) selectedCompressPaths.add(item.filePath);
+    renderCompressResults(scan);
+  } catch (err) {
+    showCompressBanner('err', err.message);
+  } finally {
+    els.compressScanBtn.disabled = false;
+  }
+});
+
+els.compressSelectAllBtn?.addEventListener('click', () => {
+  if (!compressScanResult) return;
+  for (const item of compressScanResult.items) selectedCompressPaths.add(item.filePath);
+  renderCompressResults(compressScanResult);
+});
+els.compressClearSelBtn?.addEventListener('click', () => {
+  selectedCompressPaths.clear();
+  if (compressScanResult) renderCompressResults(compressScanResult);
+});
+els.compressMasterCheckbox?.addEventListener('change', () => {
+  if (!compressScanResult) return;
+  if (els.compressMasterCheckbox.checked) {
+    for (const item of compressScanResult.items) selectedCompressPaths.add(item.filePath);
+  } else {
+    selectedCompressPaths.clear();
+  }
+  renderCompressResults(compressScanResult);
+});
+
+els.compressStartBtn?.addEventListener('click', async () => {
+  if (!compressScanResult) return;
+  const filePaths = Array.from(selectedCompressPaths);
+  if (filePaths.length === 0) return;
+
+  hideCompressBanner();
+  stopCompressSubscription();
+  try {
+    const job = await apiJson('/api/compress/start', {
+      method: 'POST',
+      body: JSON.stringify({
+        targetPath: els.compressTargetInput.value.trim(),
+        filePaths,
+        includeSubfolders: els.compressIncludeSubfolders.checked,
+        mediaFilter: els.compressMediaFilter.value,
+        outputMode: els.compressOutputMode.value,
+        customOutputDir: els.compressCustomOutputDir.value.trim(),
+        videoMode: els.compressVideoMode.value,
+        targetSizeMb: Number(els.compressTargetMb.value) || 25,
+        videoMaxHeight: Number(els.compressVideoMaxHeight.value) || 0,
+        imageQuality: Number(els.compressImageQuality.value) || 80,
+        imageFormat: els.compressImageFormat.value,
+        imageMaxSide: Number(els.compressImageMaxSide.value) || 0,
+        normalizeNames: els.compressNormalizeNames.checked
+      })
+    });
+    compressActiveJobId = job.id;
+    renderCompressJobState(job);
+    els.compressProgressCard?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    const es = new EventSource(`/api/compress/jobs/${encodeURIComponent(job.id)}/events`);
+    compressEventSource = es;
+    const onPayload = (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (data.id) renderCompressJobState(data);
+        else if (data.item && compressScanResult) {
+          // Refresh full state from item_update
+          const listEl = els.compressJobItemsList;
+          if (listEl) {
+            void apiJson(`/api/compress/jobs/${encodeURIComponent(job.id)}`)
+              .then(renderCompressJobState)
+              .catch(() => {});
+          }
+        }
+      } catch { /* ignore */ }
+    };
+    es.addEventListener('job_update', onPayload);
+    es.addEventListener('item_update', onPayload);
+    es.addEventListener('job_done', (ev) => {
+      onPayload(ev);
+      stopCompressSubscription();
+    });
+    es.onerror = () => {
+      stopCompressSubscription();
+      compressPollTimer = setInterval(async () => {
+        try {
+          const fresh = await apiJson(`/api/compress/jobs/${encodeURIComponent(job.id)}`);
+          renderCompressJobState(fresh);
+          if (['completed', 'completed_with_errors', 'failed', 'cancelled'].includes(fresh.status)) {
+            stopCompressSubscription();
+          }
+        } catch {
+          stopCompressSubscription();
+        }
+      }, 1000);
+    };
+  } catch (err) {
+    showCompressBanner('err', err.message);
+  }
+});
+
+els.compressCancelBtn?.addEventListener('click', async () => {
+  if (!compressActiveJobId) return;
+  try {
+    await apiJson(`/api/compress/jobs/${encodeURIComponent(compressActiveJobId)}/cancel`, { method: 'POST' });
+  } catch (err) {
+    showCompressBanner('err', err.message);
+  }
+});
+
+els.compressOpenFolderBtn?.addEventListener('click', async () => {
+  if (!compressOutputFolder) return;
+  try {
+    await apiJson('/api/open-folder', {
+      method: 'POST',
+      body: JSON.stringify({ folderPath: compressOutputFolder })
+    });
+  } catch (err) {
+    showCompressBanner('err', err.message);
+  }
+});

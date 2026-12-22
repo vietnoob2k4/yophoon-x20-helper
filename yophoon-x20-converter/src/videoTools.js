@@ -179,19 +179,81 @@ export async function scanMergeFolder(rawFolderPath, includeSubfolders = false) 
   return { rootDir: stat.isFile() ? path.dirname(rootDir) : rootDir, items };
 }
 
+export function normalizePlaybackSpeed(rawSpeed) {
+  if (rawSpeed === undefined || rawSpeed === null || rawSpeed === '') return 1;
+  const speed = Number(rawSpeed);
+  if (!Number.isFinite(speed) || speed < 0.25 || speed > 4) {
+    throw new Error('Tốc độ phải nằm trong khoảng 0.25x đến 4.0x');
+  }
+  return Math.round(speed * 100) / 100;
+}
+
 /**
- * Split a long video into `partsCount` numbered MP4 parts.
+ * Chain FFmpeg atempo filters (each stage supports 0.5..2.0) to reach any speed in [0.25, 4.0].
  */
-export async function splitVideoIntoParts(rawFilePath, options = {}, onProgress = () => {}) {
+export function buildAtempoFilter(speed) {
+  let remaining = normalizePlaybackSpeed(speed);
+  if (remaining === 1) return '';
+  const stages = [];
+  while (remaining > 2.0) {
+    stages.push('atempo=2.0');
+    remaining /= 2.0;
+  }
+  while (remaining < 0.5) {
+    stages.push('atempo=0.5');
+    remaining /= 0.5;
+  }
+  stages.push(`atempo=${remaining.toFixed(4).replace(/\.?0+$/, '')}`);
+  return stages.join(',');
+}
+
+function normalizeSplitSegments(duration, options = {}) {
+  const customRanges = Array.isArray(options.customRanges) && options.customRanges.length > 0
+    ? options.customRanges
+    : null;
+
+  if (customRanges) {
+    const segments = [];
+    for (let i = 0; i < customRanges.length; i += 1) {
+      const r = customRanges[i];
+      const startSec = Math.max(0, Number(r?.startSec) || 0);
+      const rawEnd = Number(r?.endSec);
+      const endSec = Number.isFinite(rawEnd) ? Math.min(duration, rawEnd) : duration;
+      if (!(endSec > startSec + 0.04)) {
+        throw new Error(`Đoạn #${i + 1} không hợp lệ (thời gian kết thúc phải lớn hơn bắt đầu)`);
+      }
+      segments.push({ startSec, segDur: endSec - startSec });
+    }
+    return segments;
+  }
+
   const partsCount = Number(options.partsCount);
   if (!Number.isInteger(partsCount) || partsCount < 2 || partsCount > 1000) {
     throw new Error('Số phần tách phải là số nguyên từ 2 đến 1000');
   }
 
+  const partDuration = duration / partsCount;
+  const segments = [];
+  for (let i = 0; i < partsCount; i += 1) {
+    const startSec = i * partDuration;
+    const isLast = i === partsCount - 1;
+    const segDur = isLast ? Math.max(0.05, duration - startSec) : partDuration;
+    segments.push({ startSec, segDur });
+  }
+  return segments;
+}
+
+/**
+ * Split a long video into equal parts or custom time ranges.
+ */
+export async function splitVideoIntoParts(rawFilePath, options = {}, onProgress = () => {}) {
   const info = await inspectVideoSummary(rawFilePath);
   if (!(info.duration > 0)) {
     throw new Error('Không xác định được thời lượng video để tách');
   }
+
+  const segments = normalizeSplitSegments(info.duration, options);
+  const totalParts = segments.length;
 
   const parsed = path.parse(info.filePath);
   const safeStem = sanitizeFilenameStem(parsed.name) || 'video';
@@ -201,17 +263,15 @@ export async function splitVideoIntoParts(rawFilePath, options = {}, onProgress 
   const targetFolder = await resolveUniqueFolder(parentOut, `split_${safeStem}`);
   await ensureDirectory(targetFolder);
 
-  const partDuration = info.duration / partsCount;
-  const fastCopy = Boolean(options.fastCopy);
+  const speed = normalizePlaybackSpeed(options.speed);
+  const fastCopy = Boolean(options.fastCopy) && speed === 1;
   const parts = [];
 
   try {
-    for (let i = 0; i < partsCount; i += 1) {
+    for (let i = 0; i < totalParts; i += 1) {
       if (options.signal?.aborted) throw new Error('Đã hủy bởi người dùng');
-      const startSec = i * partDuration;
-      const isLast = i === partsCount - 1;
-      const segDur = isLast ? Math.max(0.05, info.duration - startSec) : partDuration;
-      const outName = formatSplitPartName(i + 1, partsCount, safeStem, '.mp4');
+      const { startSec, segDur } = segments[i];
+      const outName = formatSplitPartName(i + 1, totalParts, safeStem, '.mp4');
       const outPath = path.join(targetFolder, outName);
 
       const args = [
@@ -221,15 +281,18 @@ export async function splitVideoIntoParts(rawFilePath, options = {}, onProgress 
         '-i',
         info.filePath,
         '-t',
-        segDur.toFixed(3),
-        '-map',
-        '0:v:0',
-        ...(info.hasAudio ? ['-map', '0:a:0'] : [])
+        segDur.toFixed(3)
       ];
 
       if (fastCopy) {
-        args.push('-c', 'copy', '-avoid_negative_ts', 'make_zero');
+        args.push('-map', '0:v:0', ...(info.hasAudio ? ['-map', '0:a:0'] : []), '-c', 'copy', '-avoid_negative_ts', 'make_zero');
       } else {
+        if (speed !== 1) {
+          args.push('-vf', `setpts=PTS/${speed}`);
+          if (info.hasAudio) args.push('-af', buildAtempoFilter(speed));
+        } else {
+          args.push('-map', '0:v:0', ...(info.hasAudio ? ['-map', '0:a:0'] : []));
+        }
         args.push(
           '-c:v', 'libx264',
           '-preset', 'veryfast',
@@ -251,8 +314,8 @@ export async function splitVideoIntoParts(rawFilePath, options = {}, onProgress 
       });
       onProgress({
         completedParts: i + 1,
-        totalParts: partsCount,
-        percent: Math.round(((i + 1) / partsCount) * 100),
+        totalParts,
+        percent: Math.round(((i + 1) / totalParts) * 100),
         lastFile: outName
       });
     }
@@ -266,7 +329,7 @@ export async function splitVideoIntoParts(rawFilePath, options = {}, onProgress 
   return {
     sourcePath: info.filePath,
     outputFolder: targetFolder,
-    partsCount,
+    partsCount: totalParts,
     parts
   };
 }
@@ -447,15 +510,13 @@ export async function scanMergeAudioFolder(rawFolderPath, includeSubfolders = fa
  * Split a long audio file into `partsCount` numbered parts.
  */
 export async function splitAudioIntoParts(rawFilePath, options = {}, onProgress = () => {}) {
-  const partsCount = Number(options.partsCount);
-  if (!Number.isInteger(partsCount) || partsCount < 2 || partsCount > 1000) {
-    throw new Error('Số phần tách phải là số nguyên từ 2 đến 1000');
-  }
-
   const info = await inspectAudioSummary(rawFilePath);
   if (!(info.duration > 0)) {
     throw new Error('Không xác định được thời lượng âm thanh để tách');
   }
+
+  const segments = normalizeSplitSegments(info.duration, options);
+  const totalParts = segments.length;
 
   const parsed = path.parse(info.filePath);
   const safeStem = sanitizeFilenameStem(parsed.name) || 'audio';
@@ -465,20 +526,18 @@ export async function splitAudioIntoParts(rawFilePath, options = {}, onProgress 
   const targetFolder = await resolveUniqueFolder(parentOut, `split_audio_${safeStem}`);
   await ensureDirectory(targetFolder);
 
-  const fastCopy = Boolean(options.fastCopy);
+  const speed = normalizePlaybackSpeed(options.speed);
+  const fastCopy = Boolean(options.fastCopy) && speed === 1;
   const fmtKey = String(options.outputFormat || 'mp3').toLowerCase();
   const fmtSpec = AUDIO_FORMAT_CODECS[fmtKey] || AUDIO_FORMAT_CODECS.mp3;
   const outExt = fastCopy ? parsed.ext.toLowerCase() || '.mp3' : fmtSpec.ext;
-  const partDuration = info.duration / partsCount;
   const parts = [];
 
   try {
-    for (let i = 0; i < partsCount; i += 1) {
+    for (let i = 0; i < totalParts; i += 1) {
       if (options.signal?.aborted) throw new Error('Đã hủy bởi người dùng');
-      const startSec = i * partDuration;
-      const isLast = i === partsCount - 1;
-      const segDur = isLast ? Math.max(0.05, info.duration - startSec) : partDuration;
-      const outName = formatSplitPartName(i + 1, partsCount, safeStem, outExt);
+      const { startSec, segDur } = segments[i];
+      const outName = formatSplitPartName(i + 1, totalParts, safeStem, outExt);
       const outPath = path.join(targetFolder, outName);
 
       const args = [
@@ -490,6 +549,7 @@ export async function splitAudioIntoParts(rawFilePath, options = {}, onProgress 
         '-t',
         segDur.toFixed(3),
         '-vn',
+        ...(speed !== 1 ? ['-af', buildAtempoFilter(speed)] : []),
         ...(fastCopy ? ['-c:a', 'copy'] : fmtSpec.args),
         outPath
       ];
@@ -504,8 +564,8 @@ export async function splitAudioIntoParts(rawFilePath, options = {}, onProgress 
       });
       onProgress({
         completedParts: i + 1,
-        totalParts: partsCount,
-        percent: Math.round(((i + 1) / partsCount) * 100),
+        totalParts,
+        percent: Math.round(((i + 1) / totalParts) * 100),
         lastFile: outName
       });
     }
@@ -519,7 +579,7 @@ export async function splitAudioIntoParts(rawFilePath, options = {}, onProgress 
   return {
     sourcePath: info.filePath,
     outputFolder: targetFolder,
-    partsCount,
+    partsCount: totalParts,
     parts
   };
 }
@@ -789,5 +849,85 @@ export async function createSlideshowVideo(rawImagePaths, options = {}, onProgre
     sizeBytes: outStat.size,
     imageCount: infos.length,
     totalDuration
+  };
+}
+
+/**
+ * Change playback speed of a full video or audio file cleanly.
+ */
+export async function changeMediaSpeed(rawFilePath, options = {}, onProgress = () => {}) {
+  const speed = normalizePlaybackSpeed(options.speed);
+  const cleaned = cleanPathInput(rawFilePath);
+  if (!cleaned) throw new Error('Vui lòng chọn file video hoặc âm thanh');
+  const filePath = path.resolve(cleaned);
+  const ext = path.extname(filePath).toLowerCase();
+  const isVideo = VIDEO_EXTENSIONS.has(ext);
+  const isAudio = !isVideo && AUDIO_EXTENSIONS.has(ext);
+  if (!isVideo && !isAudio) {
+    throw new Error(`Định dạng không hỗ trợ: ${ext || '(không có đuôi)'}`);
+  }
+
+  const info = isVideo ? await inspectVideoSummary(filePath) : await inspectAudioSummary(filePath);
+  const parsed = path.parse(info.filePath);
+  const safeStem = sanitizeFilenameStem(parsed.name) || (isVideo ? 'video' : 'audio');
+  const speedTag = `${String(speed).replace('.', '_')}x`;
+
+  const outDir = cleanPathInput(options.outputDir)
+    ? path.resolve(cleanPathInput(options.outputDir))
+    : parsed.dir;
+  await ensureDirectory(outDir);
+
+  const fmtKey = String(options.outputFormat || 'mp3').toLowerCase();
+  const fmtSpec = AUDIO_FORMAT_CODECS[fmtKey] || AUDIO_FORMAT_CODECS.mp3;
+  const outExt = isVideo ? '.mp4' : fmtSpec.ext;
+  const outPath = await resolveUniqueFile(outDir, `${safeStem}_${speedTag}`, outExt);
+
+  const expectedDur = info.duration > 0 ? info.duration / speed : 0;
+  const args = ['-y', '-i', info.filePath];
+
+  if (isVideo) {
+    if (speed !== 1) {
+      args.push('-vf', `setpts=PTS/${speed}`);
+      if (info.hasAudio) args.push('-af', buildAtempoFilter(speed));
+    }
+    args.push(
+      '-c:v', 'libx264',
+      '-preset', 'veryfast',
+      '-crf', '20',
+      '-pix_fmt', 'yuv420p',
+      ...(info.hasAudio ? ['-c:a', 'aac', '-b:a', '128k'] : []),
+      '-movflags', '+faststart',
+      outPath
+    );
+  } else {
+    args.push('-vn', ...(speed !== 1 ? ['-af', buildAtempoFilter(speed)] : []), ...fmtSpec.args, outPath);
+  }
+
+  onProgress({ percent: 5 });
+  try {
+    await runFfmpeg(args, {
+      signal: options.signal,
+      onStderrLine: (line) => {
+        const m = line.match(/time=(\d+):(\d+):(\d+(?:\.\d+)?)/);
+        if (m && expectedDur > 0) {
+          const sec = Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+          const pct = Math.min(98, Math.max(5, Math.round((sec / expectedDur) * 100)));
+          onProgress({ percent: pct });
+        }
+      }
+    });
+  } catch (err) {
+    await fs.unlink(outPath).catch(() => {});
+    throw err;
+  }
+
+  const outStat = await fs.stat(outPath);
+  onProgress({ percent: 100 });
+  return {
+    outputPath: outPath,
+    outputFolder: outDir,
+    fileName: path.basename(outPath),
+    sizeBytes: outStat.size,
+    speed
   };
 }
