@@ -15,7 +15,12 @@ import {
   recordDownloadHistory,
   recordFailedDownload
 } from '../src/downloadHistory.js';
-import { socialJobManager } from '../src/socialJobs.js';
+import {
+  DEFAULT_SOCIAL_CONCURRENCY,
+  MAX_SOCIAL_CONCURRENCY,
+  normalizeSocialConcurrency,
+  socialJobManager
+} from '../src/socialJobs.js';
 import { createAppServer } from '../src/server.js';
 import {
   buildGalleryDlArgs,
@@ -427,6 +432,110 @@ test('HTTP /api/social/failed and /api/social/failed/delete respond with valid J
     assert.ok(Array.isArray(data.entries));
   } finally {
     await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('normalizeSocialConcurrency clamps bounds and buildYtDlpArgs enables concurrent fragments', () => {
+  assert.equal(normalizeSocialConcurrency(undefined), DEFAULT_SOCIAL_CONCURRENCY);
+  assert.equal(normalizeSocialConcurrency(0), DEFAULT_SOCIAL_CONCURRENCY);
+  assert.equal(normalizeSocialConcurrency(2), 2);
+  assert.equal(normalizeSocialConcurrency(99), MAX_SOCIAL_CONCURRENCY);
+
+  const ytArgs = buildYtDlpArgs('https://www.youtube.com/watch?v=dQw4w9WgXcQ', {
+    outputDir: '/tmp/out'
+  });
+  const idx = ytArgs.indexOf('--concurrent-fragments');
+  assert.notEqual(idx, -1);
+  assert.equal(ytArgs[idx + 1], '4');
+});
+
+test('socialJobManager processes multiple URLs concurrently via worker pool', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'x20-social-concurrency-'));
+  try {
+    const outDir = path.join(dir, 'out');
+    await fs.mkdir(outDir);
+    const activeLog = path.join(dir, 'active.log');
+    const mock = path.join(dir, 'mock-dl');
+    await fs.writeFile(
+      mock,
+      `#!/usr/bin/env node
+const fs = require('node:fs');
+const path = require('node:path');
+const args = process.argv.slice(2);
+if (args.includes('--version')) { console.log('mock'); process.exit(0); }
+const url = args[args.length - 1];
+const id = url.split('/').filter(Boolean).pop();
+fs.appendFileSync(process.env.ACTIVE_LOG, 'start:' + id + '\\n');
+setTimeout(() => {
+  const root = args.includes('-d') ? args[args.indexOf('-d') + 1] : path.dirname(path.dirname(args[args.indexOf('-o') + 1]));
+  const folder = path.join(root, 'creator');
+  fs.mkdirSync(folder, { recursive: true });
+  const file = path.join(folder, id + '.mp4');
+  fs.writeFileSync(file, 'ok');
+  fs.appendFileSync(process.env.ACTIVE_LOG, 'end:' + id + '\\n');
+  console.log(args.includes('-d') ? file : '[download] Destination: ' + file);
+}, 150);
+`,
+      { mode: 0o755 }
+    );
+
+    const serverUrl = new URL('../src/server.js', import.meta.url).href;
+    const { stdout } = await execFileAsync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '-e',
+        `
+import assert from 'node:assert/strict';
+import { createAppServer } from ${JSON.stringify(serverUrl)};
+const server = createAppServer();
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const base = 'http://127.0.0.1:' + server.address().port;
+try {
+  const res = await fetch(base + '/api/social/download', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      urlsText: 'https://www.tiktok.com/@a/video/1\\nhttps://www.tiktok.com/@a/video/2\\nhttps://www.tiktok.com/@a/video/3\\nhttps://www.tiktok.com/@a/video/4',
+      outputDir: ${JSON.stringify(outDir)},
+      mediaType: 'video',
+      concurrency: 3,
+      skipDuplicates: false
+    })
+  });
+  assert.equal(res.status, 202);
+  let job = await res.json();
+  assert.equal(job.concurrency, 3);
+  while (job.status === 'running') {
+    await new Promise((r) => setTimeout(r, 25));
+    job = await (await fetch(base + '/api/social/jobs/' + job.id)).json();
+  }
+  assert.equal(job.status, 'completed');
+  assert.equal(job.completedCount, 4);
+  console.log('CONCURRENT_OK');
+} finally {
+  await new Promise((r) => server.close(r));
+}
+`
+      ],
+      {
+        env: { ...process.env, YTDLP_PATH: mock, GALLERYDL_PATH: mock, ACTIVE_LOG: activeLog },
+        timeout: 30000
+      }
+    );
+
+    assert.match(stdout, /CONCURRENT_OK/);
+    const lines = (await fs.readFile(activeLog, 'utf8')).trim().split(/\r?\n/);
+    let currentActive = 0;
+    let maxActive = 0;
+    for (const line of lines) {
+      if (line.startsWith('start:')) currentActive += 1;
+      else if (line.startsWith('end:')) currentActive -= 1;
+      if (currentActive > maxActive) maxActive = currentActive;
+    }
+    assert.ok(maxActive >= 2 && maxActive <= 3, `Expected max concurrent workers between 2 and 3, got ${maxActive}`);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
   }
 });
 

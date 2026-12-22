@@ -5,6 +5,7 @@ import { decodeHtmlEntities, httpRequest } from './httpClient.js';
 import { detectImageExtension } from './imageCompatibility.js';
 
 const RESERVED_TG_NAMES = new Set(['s', 'addstickers', 'addtheme', 'joinchat', 'iv', 'share', 'proxy', 'socks', 'setlanguage']);
+const TELEGRAM_MEDIA_CONCURRENCY = 4;
 
 export function detectTelegramPlatform(rawUrl) {
   let parsed;
@@ -165,47 +166,67 @@ export async function downloadTelegramItem(item, options = {}) {
   let downloadedCount = 0;
   const processedPosts = new Set();
 
-  const saveMessageMedia = async (msg) => {
+  const collectMessageTasks = (msg) => {
     const filtered = msg.media.filter((m) => {
       if (mediaType === 'image') return m.kind === 'image';
       if (mediaType === 'video') return m.kind === 'video';
       return true;
     });
-    if (filtered.length === 0) return;
-
+    if (filtered.length === 0) return [];
     const pad = Math.max(2, String(filtered.length).length);
-    for (let idx = 0; idx < filtered.length; idx += 1) {
-      if (signal?.aborted) throw new Error('Đã hủy bởi người dùng');
-      if (maxItems > 0 && downloadedCount >= maxItems) return;
+    return filtered.map((mediaItem, idx) => ({ msg, mediaItem, idx, pad }));
+  };
 
-      const mediaItem = filtered[idx];
-      const res = await httpRequest(mediaItem.url, {
-        proxyUrl,
-        headers: { Referer: `${tgOrigin}/` },
-        responseType: 'buffer',
-        signal,
-        timeoutMs: 60000
-      });
-      if (!res.buffer || res.buffer.length === 0) continue;
+  const downloadMediaBatch = async (tasks) => {
+    if (tasks.length === 0) return;
+    let nextTaskIdx = 0;
+    let inFlight = 0;
+    const workerCount = Math.min(TELEGRAM_MEDIA_CONCURRENCY, tasks.length);
 
-      const ext = mediaItem.kind === 'image' ? detectImageExtension(res.buffer) || '.jpg' : '.mp4';
-      const baseName = `${msg.datePrefix}_msg${msg.postId}_${String(idx + 1).padStart(pad, '0')}`;
-      const outPath = path.join(targetFolder, `${baseName}${ext}`);
-      await fs.writeFile(outPath, res.buffer);
-      downloadedCount += 1;
+    const worker = async () => {
+      while (true) {
+        if (signal?.aborted) throw new Error('Đã hủy bởi người dùng');
+        if (maxItems > 0 && downloadedCount + inFlight >= maxItems) return;
+        const tIdx = nextTaskIdx;
+        nextTaskIdx += 1;
+        if (tIdx >= tasks.length) return;
 
-      if (mediaItem.kind === 'image') {
-        downloadedImagePaths?.add(outPath);
-      } else {
-        downloadedVideoPaths?.add(outPath);
+        const { msg, mediaItem, idx, pad } = tasks[tIdx];
+        inFlight += 1;
+        try {
+          const res = await httpRequest(mediaItem.url, {
+            proxyUrl,
+            headers: { Referer: `${tgOrigin}/` },
+            responseType: 'buffer',
+            signal,
+            timeoutMs: 60000
+          });
+          if (!res.buffer || res.buffer.length === 0) continue;
+
+          const ext = mediaItem.kind === 'image' ? detectImageExtension(res.buffer) || '.jpg' : '.mp4';
+          const baseName = `${msg.datePrefix}_msg${msg.postId}_${String(idx + 1).padStart(pad, '0')}`;
+          const outPath = path.join(targetFolder, `${baseName}${ext}`);
+          await fs.writeFile(outPath, res.buffer);
+          downloadedCount += 1;
+
+          if (mediaItem.kind === 'image') {
+            downloadedImagePaths?.add(outPath);
+          } else {
+            downloadedVideoPaths?.add(outPath);
+          }
+
+          onProgress?.({
+            tool: 'telegram-web',
+            downloadedCount,
+            lastMessage: `@${target.channel}: ${path.basename(outPath)}`.slice(0, 140)
+          });
+        } finally {
+          inFlight -= 1;
+        }
       }
+    };
 
-      onProgress?.({
-        tool: 'telegram-web',
-        downloadedCount,
-        lastMessage: `@${target.channel}: ${path.basename(outPath)}`.slice(0, 140)
-      });
-    }
+    await Promise.all(Array.from({ length: workerCount }, () => worker()));
   };
 
   if (target.kind === 'post') {
@@ -228,10 +249,8 @@ export async function downloadTelegramItem(item, options = {}) {
       );
     }
 
-    for (const msg of parsed.messages) {
-      await saveMessageMedia(msg);
-      if (maxItems > 0 && downloadedCount >= maxItems) break;
-    }
+    const postTasks = parsed.messages.flatMap((msg) => collectMessageTasks(msg));
+    await downloadMediaBatch(postTasks);
   } else {
     let nextUrl = `${tgOrigin}/s/${encodeURIComponent(target.channel)}`;
     let pageNum = 0;
@@ -252,17 +271,18 @@ export async function downloadTelegramItem(item, options = {}) {
 
       // Download newest-to-oldest within each page so maxItems captures the latest posts first
       let newOnPage = 0;
+      const pageTasks = [];
       for (let i = messages.length - 1; i >= 0; i -= 1) {
         if (signal?.aborted) throw new Error('Đã hủy bởi người dùng');
-        if (maxItems > 0 && downloadedCount >= maxItems) break;
 
         const msg = messages[i];
         if (processedPosts.has(msg.postId)) continue;
         processedPosts.add(msg.postId);
         newOnPage += 1;
-
-        await saveMessageMedia(msg);
+        pageTasks.push(...collectMessageTasks(msg));
       }
+
+      await downloadMediaBatch(pageTasks);
 
       if (!nextBefore || newOnPage === 0) break;
       pageNum += 1;

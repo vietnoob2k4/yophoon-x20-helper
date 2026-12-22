@@ -407,7 +407,7 @@ async function downloadPageImage(pageInfo, chapterDir, pageBaseName, referer, st
 async function downloadChapterPages(pages, chapterDir, referer, state, context, signal) {
   await ensureDirectory(chapterDir);
   const padWidth = Math.max(2, String(Math.max(1, pages.length)).length);
-  const concurrency = 3;
+  const concurrency = 5;
   let nextIndex = 0;
 
   const worker = async () => {

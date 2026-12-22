@@ -259,6 +259,7 @@ const els = {
   socialAudioFormatWrap: document.getElementById('socialAudioFormatWrap'),
   socialAudioFormat: document.getElementById('socialAudioFormat'),
   socialMaxItems: document.getElementById('socialMaxItems'),
+  socialConcurrency: document.getElementById('socialConcurrency'),
   socialCookieMode: document.getElementById('socialCookieMode'),
   socialCookieBrowserWrap: document.getElementById('socialCookieBrowserWrap'),
   socialCookieBrowser: document.getElementById('socialCookieBrowser'),
@@ -428,6 +429,7 @@ const els = {
   vaultDownloadBtn: document.getElementById('vaultDownloadBtn'),
   vaultMediaType: document.getElementById('vaultMediaType'),
   vaultMaxItems: document.getElementById('vaultMaxItems'),
+  vaultConcurrency: document.getElementById('vaultConcurrency'),
   vaultCookieMode: document.getElementById('vaultCookieMode'),
   vaultCookieBrowserWrap: document.getElementById('vaultCookieBrowserWrap'),
   vaultCookieBrowser: document.getElementById('vaultCookieBrowser'),
@@ -2717,6 +2719,7 @@ async function startSocialDownload() {
         convertForX20: els.socialConvertForX20.checked,
         telegramUseAccount: document.getElementById('telegramUseAccount').checked,
         maxItems: Number(els.socialMaxItems.value),
+        concurrency: Number(els.socialConcurrency?.value) || 3,
         cookieMode: els.socialCookieMode.value,
         cookieBrowser: els.socialCookieBrowser.value,
         cookieFile: els.socialCookieFileInput.value.trim(),
@@ -3182,6 +3185,7 @@ async function startVaultDownload() {
         outputDir,
         mediaType: els.vaultMediaType.value,
         maxItems: Number(els.vaultMaxItems.value),
+        concurrency: Number(els.vaultConcurrency?.value) || 3,
         cookieMode: els.vaultCookieMode.value,
         cookieBrowser: els.vaultCookieBrowser.value,
         cookieFile: els.vaultCookieFileInput.value.trim(),
@@ -4874,6 +4878,7 @@ function reconfigureFromFailedEntry(entry) {
     els.vaultOutputInput.value = cfg.outputDir || '';
     els.vaultMediaType.value = cfg.mediaType || 'both';
     els.vaultMaxItems.value = String(cfg.maxItems ?? 20);
+    if (els.vaultConcurrency) els.vaultConcurrency.value = String(cfg.concurrency ?? 3);
     els.vaultCookieMode.value = cfg.cookieMode || 'none';
     els.vaultCookieMode.dispatchEvent(new Event('change'));
     els.vaultCookieBrowser.value = cfg.cookieBrowser || 'chrome';
@@ -4898,6 +4903,7 @@ function reconfigureFromFailedEntry(entry) {
   els.socialAudioFormatWrap?.classList.toggle('hidden', els.socialMediaType.value !== 'audio');
   if (els.socialAudioFormat && cfg.audioFormat) els.socialAudioFormat.value = cfg.audioFormat;
   els.socialMaxItems.value = String(cfg.maxItems ?? 20);
+  if (els.socialConcurrency) els.socialConcurrency.value = String(cfg.concurrency ?? 3);
   els.socialCookieMode.value = cfg.cookieMode || 'none';
   els.socialCookieMode.dispatchEvent(new Event('change'));
   els.socialCookieBrowser.value = cfg.cookieBrowser || 'chrome';

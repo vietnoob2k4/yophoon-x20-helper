@@ -149,3 +149,58 @@ test('downloadTelegramItem paginates channel history and downloads both photos a
     await fs.rm(workDir, { recursive: true, force: true });
   }
 });
+
+test('downloadTelegramItem downloads multi-media posts concurrently while enforcing maxItems', async () => {
+  const workDir = await fs.mkdtemp(path.join(os.tmpdir(), 'yophoon-tg-conc-'));
+  const mp4Bytes = Buffer.from('00000018667479706d703432', 'hex');
+  let server;
+  try {
+    server = http.createServer((req, res) => {
+      const origin = `http://${req.headers.host}`;
+      if (req.url?.startsWith('/demo/50')) {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end(`
+          <div class="tgme_widget_message" data-post="demo/50">
+            <time datetime="2026-10-05T00:00:00+00:00"></time>
+            <video src="${origin}/media/v1.mp4" class="tgme_widget_message_video"></video>
+            <video src="${origin}/media/v2.mp4" class="tgme_widget_message_video"></video>
+            <video src="${origin}/media/v3.mp4" class="tgme_widget_message_video"></video>
+            <video src="${origin}/media/v4.mp4" class="tgme_widget_message_video"></video>
+            <video src="${origin}/media/v5.mp4" class="tgme_widget_message_video"></video>
+          </div>
+        `);
+        return;
+      }
+      if (req.url?.startsWith('/media/')) {
+        setTimeout(() => {
+          res.writeHead(200, { 'Content-Type': 'video/mp4' });
+          res.end(mp4Bytes);
+        }, 40);
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address();
+    const outDir = path.join(workDir, 'out');
+
+    const result = await downloadTelegramItem(
+      { url: 'https://t.me/demo/50', platform: 'telegram' },
+      {
+        outputDir: outDir,
+        baseUrl: `http://127.0.0.1:${port}`,
+        mediaType: 'video',
+        maxItems: 3
+      }
+    );
+
+    assert.equal(result.downloadedCount, 3);
+    const saved = await fs.readdir(path.join(outDir, 'telegram', 'demo'));
+    assert.equal(saved.length, 3);
+  } finally {
+    if (server) await new Promise((resolve) => server.close(resolve));
+    await fs.rm(workDir, { recursive: true, force: true });
+  }
+});

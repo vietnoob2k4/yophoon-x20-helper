@@ -340,6 +340,8 @@ export function buildYtDlpArgs(url, options = {}) {
     '--no-warnings',
     '--newline',
     '--ignore-errors',
+    '--concurrent-fragments',
+    '4',
     '-f',
     isAudioOnly
       ? 'bestaudio/best'
@@ -496,7 +498,7 @@ function runProcess(bin, args, onLine, signal, proxyUrl) {
  */
 export async function downloadSocialItem(item, options, onProgress = null, signal = null) {
   const proxyUrl = normalizeDownloadProxy(options);
-  if (proxyUrl) {
+  if (proxyUrl && !options.skipProxyCheck) {
     onProgress?.({ tool: 'WARP', downloadedCount: 0, lastMessage: 'Đang kiểm tra đường tải qua WARP…' });
     await checkWarpProxy(options, signal);
   }
