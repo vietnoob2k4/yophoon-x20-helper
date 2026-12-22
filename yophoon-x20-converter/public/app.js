@@ -307,6 +307,62 @@ const els = {
   failedFilterStatus: document.getElementById('failedFilterStatus'),
   failedAlertBanner: document.getElementById('failedAlertBanner'),
   failedListWrap: document.getElementById('failedListWrap'),
+  videoToolsTabPanel: document.getElementById('videoToolsTabPanel'),
+  vtoolsModeSplitBtn: document.getElementById('vtoolsModeSplitBtn'),
+  vtoolsModeMergeBtn: document.getElementById('vtoolsModeMergeBtn'),
+  vtoolsModeAudioSplitBtn: document.getElementById('vtoolsModeAudioSplitBtn'),
+  vtoolsModeAudioMergeBtn: document.getElementById('vtoolsModeAudioMergeBtn'),
+  vtoolsModeSlideshowBtn: document.getElementById('vtoolsModeSlideshowBtn'),
+  vtoolsSplitForm: document.getElementById('vtoolsSplitForm'),
+  vtoolsSplitFileInput: document.getElementById('vtoolsSplitFileInput'),
+  vtoolsSplitBrowseBtn: document.getElementById('vtoolsSplitBrowseBtn'),
+  vtoolsSplitStartBtn: document.getElementById('vtoolsSplitStartBtn'),
+  vtoolsSplitCount: document.getElementById('vtoolsSplitCount'),
+  vtoolsSplitAudioFormatWrap: document.getElementById('vtoolsSplitAudioFormatWrap'),
+  vtoolsSplitAudioFormat: document.getElementById('vtoolsSplitAudioFormat'),
+  vtoolsSplitOutputDir: document.getElementById('vtoolsSplitOutputDir'),
+  vtoolsSplitOutBrowseBtn: document.getElementById('vtoolsSplitOutBrowseBtn'),
+  vtoolsSplitFastCopy: document.getElementById('vtoolsSplitFastCopy'),
+  vtoolsSplitPreviewHint: document.getElementById('vtoolsSplitPreviewHint'),
+  vtoolsMergePane: document.getElementById('vtoolsMergePane'),
+  vtoolsMergeFolderInput: document.getElementById('vtoolsMergeFolderInput'),
+  vtoolsMergeBrowseBtn: document.getElementById('vtoolsMergeBrowseBtn'),
+  vtoolsMergeScanBtn: document.getElementById('vtoolsMergeScanBtn'),
+  vtoolsMergeAddFileBtn: document.getElementById('vtoolsMergeAddFileBtn'),
+  vtoolsMergeOutName: document.getElementById('vtoolsMergeOutName'),
+  vtoolsMergeAudioFormatWrap: document.getElementById('vtoolsMergeAudioFormatWrap'),
+  vtoolsMergeAudioFormat: document.getElementById('vtoolsMergeAudioFormat'),
+  vtoolsMergeOutDir: document.getElementById('vtoolsMergeOutDir'),
+  vtoolsMergeOutBrowseBtn: document.getElementById('vtoolsMergeOutBrowseBtn'),
+  vtoolsMergeSummary: document.getElementById('vtoolsMergeSummary'),
+  vtoolsMergeClearBtn: document.getElementById('vtoolsMergeClearBtn'),
+  vtoolsMergeStartBtn: document.getElementById('vtoolsMergeStartBtn'),
+  vtoolsMergeList: document.getElementById('vtoolsMergeList'),
+  vtoolsSlideshowPane: document.getElementById('vtoolsSlideshowPane'),
+  vtoolsSlideFolderInput: document.getElementById('vtoolsSlideFolderInput'),
+  vtoolsSlideBrowseBtn: document.getElementById('vtoolsSlideBrowseBtn'),
+  vtoolsSlideScanBtn: document.getElementById('vtoolsSlideScanBtn'),
+  vtoolsSlideAddFileBtn: document.getElementById('vtoolsSlideAddFileBtn'),
+  vtoolsSlideSecPerImg: document.getElementById('vtoolsSlideSecPerImg'),
+  vtoolsSlideTransSec: document.getElementById('vtoolsSlideTransSec'),
+  vtoolsSlideResolution: document.getElementById('vtoolsSlideResolution'),
+  vtoolsSlideAudioInput: document.getElementById('vtoolsSlideAudioInput'),
+  vtoolsSlideAudioBrowseBtn: document.getElementById('vtoolsSlideAudioBrowseBtn'),
+  vtoolsSlideOutName: document.getElementById('vtoolsSlideOutName'),
+  vtoolsSlideOutDir: document.getElementById('vtoolsSlideOutDir'),
+  vtoolsSlideOutBrowseBtn: document.getElementById('vtoolsSlideOutBrowseBtn'),
+  vtoolsSlideSummary: document.getElementById('vtoolsSlideSummary'),
+  vtoolsSlideClearBtn: document.getElementById('vtoolsSlideClearBtn'),
+  vtoolsSlideStartBtn: document.getElementById('vtoolsSlideStartBtn'),
+  vtoolsSlideList: document.getElementById('vtoolsSlideList'),
+  vtoolsAlertBanner: document.getElementById('vtoolsAlertBanner'),
+  vtoolsProgressCard: document.getElementById('vtoolsProgressCard'),
+  vtoolsProgressTitle: document.getElementById('vtoolsProgressTitle'),
+  vtoolsOpenFolderBtn: document.getElementById('vtoolsOpenFolderBtn'),
+  vtoolsCancelBtn: document.getElementById('vtoolsCancelBtn'),
+  vtoolsProgressBar: document.getElementById('vtoolsProgressBar'),
+  vtoolsProgressLabel: document.getElementById('vtoolsProgressLabel'),
+  vtoolsResultList: document.getElementById('vtoolsResultList'),
   vaultTabBtn: document.getElementById('vaultTabBtn'),
   vaultTabPanel: document.getElementById('vaultTabPanel'),
   vaultToolingBadge: document.getElementById('vaultToolingBadge'),
@@ -450,7 +506,7 @@ function renderDevice() {
   document.getElementById('x20ImagePolicy').classList.toggle('hidden', k8 || isPrinter);
   document.querySelector('.app-tabs').classList.toggle('hidden', isPrinter);
   if (isPrinter) {
-    for (const key of ['videoTabPanel', 'mangaTabPanel', 'pdfTabPanel', 'comicTabPanel', 'socialTabPanel', 'duplicatesTabPanel', 'failedTabPanel', 'vaultTabPanel']) {
+    for (const key of ['videoTabPanel', 'videoToolsTabPanel', 'mangaTabPanel', 'pdfTabPanel', 'comicTabPanel', 'socialTabPanel', 'duplicatesTabPanel', 'failedTabPanel', 'vaultTabPanel']) {
       els[key].classList.add('hidden');
     }
     els.printerTabPanel.classList.remove('hidden');
@@ -1144,8 +1200,12 @@ async function loadBrowsePath(targetPath = '') {
       els.folderEntriesList.querySelectorAll('.folder-entry-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           if (btn.dataset.kind === 'file') {
-            const target = state.browseTargetInput || els.folderInput;
-            target.value = btn.dataset.path;
+            if (typeof state.browseOptions?.onSelectFile === 'function') {
+              state.browseOptions.onSelectFile(btn.dataset.path);
+            } else {
+              const target = state.browseTargetInput || els.folderInput;
+              target.value = btn.dataset.path;
+            }
             closeFolderModal();
           } else {
             loadBrowsePath(btn.dataset.path);
@@ -3317,6 +3377,7 @@ function switchAppTab(tabName) {
     btn.setAttribute('aria-selected', active ? 'true' : 'false');
   });
   els.videoTabPanel.classList.toggle('hidden', tabName !== 'video');
+  els.videoToolsTabPanel.classList.toggle('hidden', tabName !== 'videotools');
   els.mangaTabPanel.classList.toggle('hidden', tabName !== 'manga');
   els.pdfTabPanel.classList.toggle('hidden', tabName !== 'pdf');
   els.comicTabPanel.classList.toggle('hidden', tabName !== 'comic');
@@ -4323,6 +4384,71 @@ const FEATURE_CATALOG = [
     }
   },
   {
+    id: 'video-split-tool',
+    title: () => 'Tách 1 video dài thành nhiều phần (01, 02...)',
+    desc: () => 'Chọn 1 video dài và số lượng phần muốn tách, tự động đánh số thứ tự',
+    tag: () => t('search.tagTab'),
+    keywords: 'tach video cat video chia nho phan danh so thu tu split',
+    run: () => {
+      if (state.deviceId === 'printer') selectDevice('x20');
+      switchAppTab('videotools');
+      if (typeof setVideoToolsMode === 'function') setVideoToolsMode('split');
+      setTimeout(() => els.vtoolsSplitFileInput?.focus(), 60);
+    }
+  },
+  {
+    id: 'video-merge-tool',
+    title: () => 'Ghép nhiều video nhỏ thành 1 video lớn (kéo thả xếp thứ tự)',
+    desc: () => 'Kéo thả sắp xếp thứ tự trước sau và ghép các video nhỏ thành 1 file MP4',
+    tag: () => t('search.tagTab'),
+    keywords: 'ghep video noi video keo tha xep thu tu merge concat',
+    run: () => {
+      if (state.deviceId === 'printer') selectDevice('x20');
+      switchAppTab('videotools');
+      if (typeof setVideoToolsMode === 'function') setVideoToolsMode('merge');
+      setTimeout(() => els.vtoolsMergeFolderInput?.focus(), 60);
+    }
+  },
+  {
+    id: 'audio-split-tool',
+    title: () => 'Tách 1 file âm thanh dài thành nhiều phần (MP3, M4A, WAV...)',
+    desc: () => 'Chia podcast, nhạc, sách nói dài thành nhiều phần đánh số thứ tự 01, 02...',
+    tag: () => t('search.tagTab'),
+    keywords: 'tach am thanh cat nhac mp3 m4a wav flac ogg chia nho podcast split audio',
+    run: () => {
+      if (state.deviceId === 'printer') selectDevice('x20');
+      switchAppTab('videotools');
+      if (typeof setVideoToolsMode === 'function') setVideoToolsMode('audio_split');
+      setTimeout(() => els.vtoolsSplitFileInput?.focus(), 60);
+    }
+  },
+  {
+    id: 'audio-merge-tool',
+    title: () => 'Ghép nhiều file âm thanh thành 1 file (kéo thả xếp thứ tự)',
+    desc: () => 'Kéo thả xếp thứ tự trước sau và ghép các file MP3, M4A, WAV, FLAC thành 1 file',
+    tag: () => t('search.tagTab'),
+    keywords: 'ghep am thanh noi nhac mp3 m4a wav flac ogg keo tha merge audio',
+    run: () => {
+      if (state.deviceId === 'printer') selectDevice('x20');
+      switchAppTab('videotools');
+      if (typeof setVideoToolsMode === 'function') setVideoToolsMode('audio_merge');
+      setTimeout(() => els.vtoolsMergeFolderInput?.focus(), 60);
+    }
+  },
+  {
+    id: 'slideshow-tool',
+    title: () => 'Tạo video Slideshow từ bộ ảnh (cấu hình thời gian chuyển cảnh)',
+    desc: () => 'Kéo thả sắp xếp thứ tự ảnh, chỉnh số giây mỗi ảnh, chuyển cảnh mờ dần và nhạc nền',
+    tag: () => t('search.tagTab'),
+    keywords: 'slideshow tao video tu anh chuyen canh thoi gian nhac nen mp4',
+    run: () => {
+      if (state.deviceId === 'printer') selectDevice('x20');
+      switchAppTab('videotools');
+      if (typeof setVideoToolsMode === 'function') setVideoToolsMode('slideshow');
+      setTimeout(() => els.vtoolsSlideFolderInput?.focus(), 60);
+    }
+  },
+  {
     id: 'k8-split',
     title: () => 'Chia nhỏ Video thành nhiều phần (Benjie K8)',
     desc: () => 'Chia video dài thành 2–1000 phần bằng nhau dạng AMV / AVI',
@@ -4922,3 +5048,604 @@ document.getElementById('vaultCheckCookieBtn')?.addEventListener('click', () => 
     document.getElementById('vaultCheckCookieBtn')
   );
 });
+
+/* Video & Audio Split / Merge Tools */
+const VTOOLS_VIDEO_EXTS = ['.mp4', '.mkv', '.avi', '.mov', '.webm', '.m4v', '.flv', '.wmv', '.ts', '.mts', '.m2ts', '.3gp', '.mpg', '.mpeg'];
+const VTOOLS_AUDIO_EXTS = ['.mp3', '.m4a', '.aac', '.wav', '.flac', '.ogg', '.opus', '.wma', '.aiff', '.webm'];
+let vtoolsMode = 'split';
+let vtoolsMergeItems = [];
+let vtoolsActiveJobId = null;
+let vtoolsOutputFolder = null;
+let vtoolsEventSource = null;
+let vtoolsPollTimer = null;
+let vtoolsDragIdx = null;
+
+function isAudioToolsMode() {
+  return vtoolsMode === 'audio_split' || vtoolsMode === 'audio_merge';
+}
+
+function setVideoToolsMode(mode) {
+  const valid = ['split', 'merge', 'audio_split', 'audio_merge', 'slideshow'];
+  const prevIsAudio = isAudioToolsMode();
+  vtoolsMode = valid.includes(mode) ? mode : 'split';
+  const isSplit = vtoolsMode === 'split' || vtoolsMode === 'audio_split';
+  const isSlideshow = vtoolsMode === 'slideshow';
+  const isAudio = isAudioToolsMode();
+
+  if (prevIsAudio !== isAudio) {
+    vtoolsMergeItems = [];
+    if (els.vtoolsMergeOutName) {
+      els.vtoolsMergeOutName.value = isAudio ? 'merged_audio' : 'merged_video';
+    }
+  }
+
+  els.vtoolsSplitForm?.classList.toggle('hidden', !isSplit);
+  els.vtoolsMergePane?.classList.toggle('hidden', isSplit || isSlideshow);
+  els.vtoolsSlideshowPane?.classList.toggle('hidden', !isSlideshow);
+  els.vtoolsSplitAudioFormatWrap?.classList.toggle('hidden', vtoolsMode !== 'audio_split');
+  els.vtoolsMergeAudioFormatWrap?.classList.toggle('hidden', vtoolsMode !== 'audio_merge');
+
+  const btnMap = [
+    [els.vtoolsModeSplitBtn, 'split'],
+    [els.vtoolsModeMergeBtn, 'merge'],
+    [els.vtoolsModeAudioSplitBtn, 'audio_split'],
+    [els.vtoolsModeAudioMergeBtn, 'audio_merge'],
+    [els.vtoolsModeSlideshowBtn, 'slideshow']
+  ];
+  for (const [btn, key] of btnMap) {
+    if (!btn) continue;
+    const active = vtoolsMode === key;
+    btn.classList.toggle('btn-primary', active);
+    btn.classList.toggle('btn-secondary', !active);
+  }
+
+  if (els.vtoolsSplitFileInput) {
+    els.vtoolsSplitFileInput.placeholder = t(isAudio ? 'vtools.splitAudioPlaceholder' : 'vtools.splitFilePlaceholder');
+  }
+  if (els.vtoolsSplitBrowseBtn) {
+    els.vtoolsSplitBrowseBtn.textContent = t(isAudio ? 'vtools.browseAudio' : 'vtools.browseVideo');
+  }
+  if (els.vtoolsSplitStartBtn) {
+    els.vtoolsSplitStartBtn.textContent = t(isAudio ? 'vtools.startAudioSplitBtn' : 'vtools.startSplitBtn');
+  }
+  if (els.vtoolsMergeFolderInput) {
+    els.vtoolsMergeFolderInput.placeholder = t(isAudio ? 'vtools.mergeAudioPlaceholder' : 'vtools.mergeFolderPlaceholder');
+  }
+  if (els.vtoolsMergeStartBtn) {
+    els.vtoolsMergeStartBtn.textContent = t(isAudio ? 'vtools.startAudioMergeBtn' : 'vtools.startMergeBtn');
+  }
+
+  renderVtoolsMergeList();
+}
+
+function showVtoolsBanner(kind, msg) {
+  if (!els.vtoolsAlertBanner) return;
+  els.vtoolsAlertBanner.className = `alert-banner ${kind}`;
+  els.vtoolsAlertBanner.textContent = msg;
+  els.vtoolsAlertBanner.classList.remove('hidden');
+}
+
+function hideVtoolsBanner() {
+  els.vtoolsAlertBanner?.classList.add('hidden');
+}
+
+function formatDurationSec(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const rem = s % 60;
+  return h > 0
+    ? `${h}:${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`
+    : `${m}:${String(rem).padStart(2, '0')}`;
+}
+
+function renderVtoolsMergeList() {
+  if (!els.vtoolsMergeList) return;
+  if (els.vtoolsMergeStartBtn) {
+    els.vtoolsMergeStartBtn.disabled = vtoolsMergeItems.length < 2;
+  }
+  if (els.vtoolsMergeClearBtn) {
+    els.vtoolsMergeClearBtn.disabled = vtoolsMergeItems.length === 0;
+  }
+  const isAudio = isAudioToolsMode();
+  const totalSec = vtoolsMergeItems.reduce((acc, item) => acc + (item.duration || 0), 0);
+  if (els.vtoolsMergeSummary) {
+    els.vtoolsMergeSummary.textContent = vtoolsMergeItems.length > 0
+      ? `${vtoolsMergeItems.length} ${isAudio ? 'file âm thanh' : 'video'} · ${formatDurationSec(totalSec)}`
+      : '';
+  }
+
+  if (vtoolsMergeItems.length === 0) {
+    els.vtoolsMergeList.innerHTML = `<div class="hint-text">${escapeHtml(t(isAudio ? 'vtools.emptyAudioMerge' : 'vtools.emptyMerge'))}</div>`;
+    return;
+  }
+
+  els.vtoolsMergeList.innerHTML = vtoolsMergeItems.map((item, idx) => {
+    const detailText = item.width && item.height
+      ? `${formatDurationSec(item.duration)} · ${item.width}×${item.height} · ${item.filePath}`
+      : `${formatDurationSec(item.duration)} · ${(item.codec || 'audio').toUpperCase()} · ${item.filePath}`;
+    return `
+    <div class="vtools-merge-item" draggable="true" data-merge-idx="${idx}">
+      <span class="vtools-drag-handle" title="Kéo thả để đổi thứ tự">☰</span>
+      <span class="vtools-order-badge">${String(idx + 1).padStart(2, '0')}</span>
+      <div class="vtools-merge-info">
+        <div class="mono-text">${escapeHtml(item.fileName)}</div>
+        <div class="hint-text">${escapeHtml(detailText)}</div>
+      </div>
+      <div class="vtools-merge-actions">
+        <button type="button" class="btn btn-secondary btn-sm vtools-move-up" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''} title="Lên">↑</button>
+        <button type="button" class="btn btn-secondary btn-sm vtools-move-down" data-idx="${idx}" ${idx === vtoolsMergeItems.length - 1 ? 'disabled' : ''} title="Xuống">↓</button>
+        <button type="button" class="btn btn-danger btn-sm vtools-remove-item" data-idx="${idx}" title="Xóa">✕</button>
+      </div>
+    </div>
+  `;
+  }).join('');
+
+  els.vtoolsMergeList.querySelectorAll('.vtools-merge-item').forEach((row) => {
+    const idx = Number(row.dataset.mergeIdx);
+    row.addEventListener('dragstart', (e) => {
+      vtoolsDragIdx = idx;
+      row.classList.add('dragging');
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', String(idx));
+      }
+    });
+    row.addEventListener('dragend', () => {
+      vtoolsDragIdx = null;
+      row.classList.remove('dragging');
+      els.vtoolsMergeList.querySelectorAll('.drag-over').forEach((el) => el.classList.remove('drag-over'));
+    });
+    row.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      if (vtoolsDragIdx !== null && vtoolsDragIdx !== idx) {
+        row.classList.add('drag-over');
+      }
+    });
+    row.addEventListener('dragleave', () => {
+      row.classList.remove('drag-over');
+    });
+    row.addEventListener('drop', (e) => {
+      e.preventDefault();
+      row.classList.remove('drag-over');
+      if (vtoolsDragIdx === null || vtoolsDragIdx === idx) return;
+      const [moved] = vtoolsMergeItems.splice(vtoolsDragIdx, 1);
+      vtoolsMergeItems.splice(idx, 0, moved);
+      vtoolsDragIdx = null;
+      renderVtoolsMergeList();
+    });
+  });
+
+  els.vtoolsMergeList.querySelectorAll('.vtools-move-up').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const i = Number(btn.dataset.idx);
+      if (i <= 0) return;
+      [vtoolsMergeItems[i - 1], vtoolsMergeItems[i]] = [vtoolsMergeItems[i], vtoolsMergeItems[i - 1]];
+      renderVtoolsMergeList();
+    });
+  });
+  els.vtoolsMergeList.querySelectorAll('.vtools-move-down').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const i = Number(btn.dataset.idx);
+      if (i >= vtoolsMergeItems.length - 1) return;
+      [vtoolsMergeItems[i], vtoolsMergeItems[i + 1]] = [vtoolsMergeItems[i + 1], vtoolsMergeItems[i]];
+      renderVtoolsMergeList();
+    });
+  });
+  els.vtoolsMergeList.querySelectorAll('.vtools-remove-item').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      vtoolsMergeItems.splice(Number(btn.dataset.idx), 1);
+      renderVtoolsMergeList();
+    });
+  });
+}
+
+function stopVtoolsSubscription() {
+  if (vtoolsEventSource) {
+    vtoolsEventSource.close();
+    vtoolsEventSource = null;
+  }
+  if (vtoolsPollTimer) {
+    clearInterval(vtoolsPollTimer);
+    vtoolsPollTimer = null;
+  }
+}
+
+function renderVtoolsJobState(job) {
+  els.vtoolsProgressCard?.classList.remove('hidden');
+  if (els.vtoolsProgressBar) els.vtoolsProgressBar.style.width = `${job.percent || 0}%`;
+  if (els.vtoolsProgressLabel) els.vtoolsProgressLabel.textContent = `${job.percent || 0}%`;
+
+  const finished = ['completed', 'failed', 'cancelled'].includes(job.status);
+  if (els.vtoolsCancelBtn) els.vtoolsCancelBtn.disabled = finished || job.status === 'cancelling';
+
+  if (finished && job.status === 'completed' && job.outputFolder) {
+    vtoolsOutputFolder = job.outputFolder;
+    els.vtoolsOpenFolderBtn?.classList.remove('hidden');
+  } else {
+    els.vtoolsOpenFolderBtn?.classList.add('hidden');
+  }
+
+  if (els.vtoolsResultList) {
+    if ((job.mode === 'split' || job.mode === 'audio_split') && Array.isArray(job.parts) && job.parts.length > 0) {
+      els.vtoolsResultList.innerHTML = job.parts.map((p) => `
+        <div class="job-item-row">
+          <div class="mono-text">${escapeHtml(p.fileName)}</div>
+          <span class="status-pill status-ok">${escapeHtml(`${(p.sizeBytes / (1024 * 1024)).toFixed(2)} MB`)}</span>
+        </div>
+      `).join('');
+    } else if ((job.mode === 'merge' || job.mode === 'audio_merge' || job.mode === 'slideshow') && job.outputPath) {
+      const extBadge = job.mode === 'audio_merge' ? 'AUDIO' : 'MP4';
+      els.vtoolsResultList.innerHTML = `
+        <div class="job-item-row">
+          <div class="mono-text">${escapeHtml(job.outputPath)}</div>
+          <span class="status-pill status-ok">${extBadge}</span>
+        </div>
+      `;
+    } else {
+      els.vtoolsResultList.innerHTML = '';
+    }
+  }
+
+  if (job.status === 'completed') {
+    const msg = (job.mode === 'split' || job.mode === 'audio_split')
+      ? `${t('vtools.splitDone')}: ${job.parts.length} file tại ${job.outputFolder}`
+      : job.mode === 'slideshow'
+        ? `${t('vtools.slideshowDone')} ${job.outputPath}`
+        : `${t(job.mode === 'audio_merge' ? 'vtools.mergeAudioDone' : 'vtools.mergeDone')} ${job.outputPath}`;
+    showVtoolsBanner('ok', msg);
+  } else if (job.status === 'failed') {
+    showVtoolsBanner('err', job.error || 'Lỗi xử lý video');
+  } else if (job.status === 'cancelled') {
+    showVtoolsBanner('warn', t('vtools.cancelled'));
+  }
+}
+
+function subscribeVtoolsJob(jobId) {
+  stopVtoolsSubscription();
+  const es = new EventSource(`/api/video-tools/jobs/${encodeURIComponent(jobId)}/events`);
+  vtoolsEventSource = es;
+  const onPayload = (ev) => {
+    try {
+      const data = JSON.parse(ev.data);
+      renderVtoolsJobState(data);
+    } catch { /* ignore */ }
+  };
+  es.addEventListener('job_update', onPayload);
+  es.addEventListener('job_done', (ev) => {
+    onPayload(ev);
+    stopVtoolsSubscription();
+  });
+  es.onerror = () => {
+    stopVtoolsSubscription();
+    vtoolsPollTimer = setInterval(async () => {
+      try {
+        const fresh = await apiJson(`/api/video-tools/jobs/${encodeURIComponent(jobId)}`);
+        renderVtoolsJobState(fresh);
+        if (['completed', 'failed', 'cancelled'].includes(fresh.status)) {
+          stopVtoolsSubscription();
+        }
+      } catch {
+        stopVtoolsSubscription();
+      }
+    }, 800);
+  };
+}
+
+els.vtoolsModeSplitBtn?.addEventListener('click', () => setVideoToolsMode('split'));
+els.vtoolsModeMergeBtn?.addEventListener('click', () => setVideoToolsMode('merge'));
+els.vtoolsModeAudioSplitBtn?.addEventListener('click', () => setVideoToolsMode('audio_split'));
+els.vtoolsModeAudioMergeBtn?.addEventListener('click', () => setVideoToolsMode('audio_merge'));
+els.vtoolsModeSlideshowBtn?.addEventListener('click', () => setVideoToolsMode('slideshow'));
+
+let vtoolsSlideItems = [];
+let vtoolsSlideDragIdx = null;
+
+function renderVtoolsSlideList() {
+  if (!els.vtoolsSlideList) return;
+  if (els.vtoolsSlideStartBtn) els.vtoolsSlideStartBtn.disabled = vtoolsSlideItems.length < 1;
+  if (els.vtoolsSlideClearBtn) els.vtoolsSlideClearBtn.disabled = vtoolsSlideItems.length === 0;
+
+  const secPer = Math.max(0.3, Number(els.vtoolsSlideSecPerImg?.value) || 3);
+  const transSec = vtoolsSlideItems.length > 1 ? Math.max(0, Number(els.vtoolsSlideTransSec?.value) || 0) : 0;
+  const estTotal = Math.max(0, vtoolsSlideItems.length * secPer - Math.max(0, vtoolsSlideItems.length - 1) * transSec);
+  if (els.vtoolsSlideSummary) {
+    els.vtoolsSlideSummary.textContent = vtoolsSlideItems.length > 0
+      ? `${vtoolsSlideItems.length} ảnh · ~${formatDurationSec(estTotal)}`
+      : '';
+  }
+
+  if (vtoolsSlideItems.length === 0) {
+    els.vtoolsSlideList.innerHTML = `<div class="hint-text">${escapeHtml(t('vtools.emptySlideshow'))}</div>`;
+    return;
+  }
+
+  els.vtoolsSlideList.innerHTML = vtoolsSlideItems.map((item, idx) => `
+    <div class="vtools-merge-item" draggable="true" data-slide-idx="${idx}">
+      <span class="vtools-drag-handle" title="Kéo thả để đổi thứ tự">☰</span>
+      <span class="vtools-order-badge">${String(idx + 1).padStart(2, '0')}</span>
+      <div class="vtools-merge-info">
+        <div class="mono-text">${escapeHtml(item.fileName)}</div>
+        <div class="hint-text">${escapeHtml(item.filePath)}</div>
+      </div>
+      <div class="vtools-merge-actions">
+        <button type="button" class="btn btn-secondary btn-sm vtools-slide-up" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''}>↑</button>
+        <button type="button" class="btn btn-secondary btn-sm vtools-slide-down" data-idx="${idx}" ${idx === vtoolsSlideItems.length - 1 ? 'disabled' : ''}>↓</button>
+        <button type="button" class="btn btn-danger btn-sm vtools-slide-del" data-idx="${idx}">✕</button>
+      </div>
+    </div>
+  `).join('');
+
+  els.vtoolsSlideList.querySelectorAll('.vtools-merge-item').forEach((row) => {
+    const idx = Number(row.dataset.slideIdx);
+    row.addEventListener('dragstart', () => { vtoolsSlideDragIdx = idx; row.classList.add('dragging'); });
+    row.addEventListener('dragend', () => {
+      vtoolsSlideDragIdx = null;
+      row.classList.remove('dragging');
+      els.vtoolsSlideList.querySelectorAll('.drag-over').forEach((el) => el.classList.remove('drag-over'));
+    });
+    row.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      if (vtoolsSlideDragIdx !== null && vtoolsSlideDragIdx !== idx) row.classList.add('drag-over');
+    });
+    row.addEventListener('dragleave', () => row.classList.remove('drag-over'));
+    row.addEventListener('drop', (e) => {
+      e.preventDefault();
+      row.classList.remove('drag-over');
+      if (vtoolsSlideDragIdx === null || vtoolsSlideDragIdx === idx) return;
+      const [moved] = vtoolsSlideItems.splice(vtoolsSlideDragIdx, 1);
+      vtoolsSlideItems.splice(idx, 0, moved);
+      vtoolsSlideDragIdx = null;
+      renderVtoolsSlideList();
+    });
+  });
+
+  els.vtoolsSlideList.querySelectorAll('.vtools-slide-up').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const i = Number(btn.dataset.idx);
+      if (i <= 0) return;
+      [vtoolsSlideItems[i - 1], vtoolsSlideItems[i]] = [vtoolsSlideItems[i], vtoolsSlideItems[i - 1]];
+      renderVtoolsSlideList();
+    });
+  });
+  els.vtoolsSlideList.querySelectorAll('.vtools-slide-down').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const i = Number(btn.dataset.idx);
+      if (i >= vtoolsSlideItems.length - 1) return;
+      [vtoolsSlideItems[i], vtoolsSlideItems[i + 1]] = [vtoolsSlideItems[i + 1], vtoolsSlideItems[i]];
+      renderVtoolsSlideList();
+    });
+  });
+  els.vtoolsSlideList.querySelectorAll('.vtools-slide-del').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      vtoolsSlideItems.splice(Number(btn.dataset.idx), 1);
+      renderVtoolsSlideList();
+    });
+  });
+}
+
+els.vtoolsSlideSecPerImg?.addEventListener('input', renderVtoolsSlideList);
+els.vtoolsSlideTransSec?.addEventListener('input', renderVtoolsSlideList);
+els.vtoolsSlideBrowseBtn?.addEventListener('click', () => {
+  openFolderModal(els.vtoolsSlideFolderInput, { extensions: PRINTER_IMAGE_EXTS });
+});
+els.vtoolsSlideAudioBrowseBtn?.addEventListener('click', () => {
+  openFolderModal(els.vtoolsSlideAudioInput, { extensions: VTOOLS_AUDIO_EXTS });
+});
+els.vtoolsSlideOutBrowseBtn?.addEventListener('click', () => {
+  openFolderModal(els.vtoolsSlideOutDir);
+});
+els.vtoolsSlideScanBtn?.addEventListener('click', async () => {
+  const folderPath = els.vtoolsSlideFolderInput.value.trim();
+  if (!folderPath) return;
+  hideVtoolsBanner();
+  try {
+    const res = await apiJson('/api/video-tools/scan-slideshow', {
+      method: 'POST',
+      body: JSON.stringify({ folderPath })
+    });
+    for (const item of res.items || []) {
+      if (!vtoolsSlideItems.some((x) => x.filePath === item.filePath)) {
+        vtoolsSlideItems.push(item);
+      }
+    }
+    renderVtoolsSlideList();
+  } catch (err) {
+    showVtoolsBanner('err', err.message);
+  }
+});
+els.vtoolsSlideAddFileBtn?.addEventListener('click', () => {
+  openFolderModal(els.vtoolsSlideFolderInput, {
+    extensions: PRINTER_IMAGE_EXTS,
+    onSelectFile: async (filePath) => {
+      try {
+        const item = await apiJson('/api/video-tools/inspect-image', {
+          method: 'POST',
+          body: JSON.stringify({ filePath })
+        });
+        vtoolsSlideItems.push(item);
+        renderVtoolsSlideList();
+      } catch (err) {
+        showVtoolsBanner('err', err.message);
+      }
+    }
+  });
+});
+els.vtoolsSlideClearBtn?.addEventListener('click', () => {
+  vtoolsSlideItems = [];
+  renderVtoolsSlideList();
+});
+els.vtoolsSlideStartBtn?.addEventListener('click', async () => {
+  if (vtoolsSlideItems.length < 1) return;
+  hideVtoolsBanner();
+  els.vtoolsSlideStartBtn.disabled = true;
+  try {
+    const job = await apiJson('/api/video-tools/slideshow', {
+      method: 'POST',
+      body: JSON.stringify({
+        imagePaths: vtoolsSlideItems.map((i) => i.filePath),
+        secondsPerImage: Number(els.vtoolsSlideSecPerImg.value) || 3,
+        transitionSeconds: Number(els.vtoolsSlideTransSec.value) || 0,
+        resolution: els.vtoolsSlideResolution.value,
+        audioPath: els.vtoolsSlideAudioInput.value.trim(),
+        outputDir: els.vtoolsSlideOutDir.value.trim(),
+        outputName: els.vtoolsSlideOutName.value.trim() || 'slideshow'
+      })
+    });
+    vtoolsActiveJobId = job.id;
+    renderVtoolsJobState(job);
+    subscribeVtoolsJob(job.id);
+    els.vtoolsProgressCard?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    showVtoolsBanner('err', err.message);
+  } finally {
+    els.vtoolsSlideStartBtn.disabled = vtoolsSlideItems.length < 1;
+  }
+});
+renderVtoolsSlideList();
+
+els.vtoolsSplitBrowseBtn?.addEventListener('click', () => {
+  openFolderModal(els.vtoolsSplitFileInput, {
+    extensions: isAudioToolsMode() ? VTOOLS_AUDIO_EXTS : VTOOLS_VIDEO_EXTS
+  });
+});
+els.vtoolsSplitOutBrowseBtn?.addEventListener('click', () => {
+  openFolderModal(els.vtoolsSplitOutputDir);
+});
+
+els.vtoolsSplitForm?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const filePath = els.vtoolsSplitFileInput.value.trim();
+  const partsCount = Number(els.vtoolsSplitCount.value);
+  if (!filePath) return;
+  hideVtoolsBanner();
+  els.vtoolsSplitStartBtn.disabled = true;
+  try {
+    const isAudio = vtoolsMode === 'audio_split';
+    const endpoint = isAudio ? '/api/video-tools/split-audio' : '/api/video-tools/split';
+    const job = await apiJson(endpoint, {
+      method: 'POST',
+      body: JSON.stringify({
+        filePath,
+        partsCount,
+        outputDir: els.vtoolsSplitOutputDir.value.trim(),
+        ...(isAudio ? { outputFormat: els.vtoolsSplitAudioFormat?.value || 'mp3' } : {}),
+        fastCopy: els.vtoolsSplitFastCopy.checked
+      })
+    });
+    vtoolsActiveJobId = job.id;
+    renderVtoolsJobState(job);
+    subscribeVtoolsJob(job.id);
+    els.vtoolsProgressCard?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    showVtoolsBanner('err', err.message);
+  } finally {
+    els.vtoolsSplitStartBtn.disabled = false;
+  }
+});
+
+els.vtoolsMergeBrowseBtn?.addEventListener('click', () => {
+  openFolderModal(els.vtoolsMergeFolderInput, {
+    extensions: isAudioToolsMode() ? VTOOLS_AUDIO_EXTS : VTOOLS_VIDEO_EXTS
+  });
+});
+els.vtoolsMergeOutBrowseBtn?.addEventListener('click', () => {
+  openFolderModal(els.vtoolsMergeOutDir);
+});
+
+els.vtoolsMergeScanBtn?.addEventListener('click', async () => {
+  const folderPath = els.vtoolsMergeFolderInput.value.trim();
+  if (!folderPath) return;
+  hideVtoolsBanner();
+  try {
+    const endpoint = isAudioToolsMode() ? '/api/video-tools/scan-merge-audio' : '/api/video-tools/scan-merge';
+    const res = await apiJson(endpoint, {
+      method: 'POST',
+      body: JSON.stringify({ folderPath })
+    });
+    for (const item of res.items || []) {
+      if (!vtoolsMergeItems.some((x) => x.filePath === item.filePath)) {
+        vtoolsMergeItems.push(item);
+      }
+    }
+    renderVtoolsMergeList();
+  } catch (err) {
+    showVtoolsBanner('err', err.message);
+  }
+});
+
+els.vtoolsMergeAddFileBtn?.addEventListener('click', () => {
+  const isAudio = isAudioToolsMode();
+  openFolderModal(els.vtoolsMergeFolderInput, {
+    extensions: isAudio ? VTOOLS_AUDIO_EXTS : VTOOLS_VIDEO_EXTS,
+    onSelectFile: async (filePath) => {
+      try {
+        const endpoint = isAudio ? '/api/video-tools/inspect-audio' : '/api/video-tools/inspect';
+        const item = await apiJson(endpoint, {
+          method: 'POST',
+          body: JSON.stringify({ filePath })
+        });
+        vtoolsMergeItems.push(item);
+        renderVtoolsMergeList();
+      } catch (err) {
+        showVtoolsBanner('err', err.message);
+      }
+    }
+  });
+});
+
+els.vtoolsMergeClearBtn?.addEventListener('click', () => {
+  vtoolsMergeItems = [];
+  renderVtoolsMergeList();
+});
+
+els.vtoolsMergeStartBtn?.addEventListener('click', async () => {
+  if (vtoolsMergeItems.length < 2) return;
+  hideVtoolsBanner();
+  els.vtoolsMergeStartBtn.disabled = true;
+  try {
+    const isAudio = vtoolsMode === 'audio_merge';
+    const endpoint = isAudio ? '/api/video-tools/merge-audio' : '/api/video-tools/merge';
+    const job = await apiJson(endpoint, {
+      method: 'POST',
+      body: JSON.stringify({
+        filePaths: vtoolsMergeItems.map((i) => i.filePath),
+        outputDir: els.vtoolsMergeOutDir.value.trim(),
+        outputName: els.vtoolsMergeOutName.value.trim() || (isAudio ? 'merged_audio' : 'merged_video'),
+        ...(isAudio ? { outputFormat: els.vtoolsMergeAudioFormat?.value || 'mp3' } : {})
+      })
+    });
+    vtoolsActiveJobId = job.id;
+    renderVtoolsJobState(job);
+    subscribeVtoolsJob(job.id);
+    els.vtoolsProgressCard?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (err) {
+    showVtoolsBanner('err', err.message);
+  } finally {
+    els.vtoolsMergeStartBtn.disabled = vtoolsMergeItems.length < 2;
+  }
+});
+
+els.vtoolsCancelBtn?.addEventListener('click', async () => {
+  if (!vtoolsActiveJobId) return;
+  try {
+    await apiJson(`/api/video-tools/jobs/${encodeURIComponent(vtoolsActiveJobId)}/cancel`, { method: 'POST' });
+  } catch (err) {
+    showVtoolsBanner('err', err.message);
+  }
+});
+
+els.vtoolsOpenFolderBtn?.addEventListener('click', async () => {
+  if (!vtoolsOutputFolder) return;
+  try {
+    await apiJson('/api/open-folder', {
+      method: 'POST',
+      body: JSON.stringify({ folderPath: vtoolsOutputFolder })
+    });
+  } catch (err) {
+    showVtoolsBanner('err', err.message);
+  }
+});
+
+setVideoToolsMode('split');
+renderVtoolsMergeList();

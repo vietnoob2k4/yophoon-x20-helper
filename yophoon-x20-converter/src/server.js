@@ -21,6 +21,8 @@ import {
   listRcloneRemotes
 } from './gdriveSync.js';
 import { jobManager } from './jobs.js';
+import { inspectAudioSummary, inspectImageSummary, inspectVideoSummary, scanMergeAudioFolder, scanMergeFolder, scanSlideshowFolder } from './videoTools.js';
+import { videoToolJobManager } from './videoToolJobs.js';
 import { executeMangaRename, scanMangaFolder } from './mangaRenamer.js';
 import { scanPdfTarget } from './pdfConverter.js';
 import { pdfJobManager } from './pdfJobs.js';
@@ -264,6 +266,141 @@ async function handleApi(req, res, urlObj) {
       jobManager,
       decodeURIComponent(jobMatch[1]),
       jobMatch[2]
+    );
+  }
+
+  if (req.method === 'POST' && pathname === '/api/video-tools/inspect') {
+    const body = await readJsonBody(req);
+    const info = await inspectVideoSummary(body.filePath);
+    return sendJson(res, 200, info);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/video-tools/scan-merge') {
+    const body = await readJsonBody(req);
+    const result = await scanMergeFolder(body.folderPath, Boolean(body.includeSubfolders));
+    return sendJson(res, 200, result);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/video-tools/split') {
+    const body = await readJsonBody(req);
+    const tooling = await checkTooling();
+    if (!tooling.ready) {
+      return sendJson(res, 500, {
+        error: 'Chưa tìm thấy FFmpeg / FFprobe trên máy. Vui lòng cài FFmpeg và thêm vào PATH.'
+      });
+    }
+    const job = videoToolJobManager.startSplitJob({
+      filePath: body.filePath,
+      partsCount: body.partsCount,
+      outputDir: body.outputDir,
+      fastCopy: Boolean(body.fastCopy)
+    });
+    return sendJson(res, 202, job);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/video-tools/merge') {
+    const body = await readJsonBody(req);
+    const tooling = await checkTooling();
+    if (!tooling.ready) {
+      return sendJson(res, 500, {
+        error: 'Chưa tìm thấy FFmpeg / FFprobe trên máy. Vui lòng cài FFmpeg và thêm vào PATH.'
+      });
+    }
+    const job = videoToolJobManager.startMergeJob({
+      filePaths: body.filePaths,
+      outputDir: body.outputDir,
+      outputName: body.outputName
+    });
+    return sendJson(res, 202, job);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/video-tools/inspect-audio') {
+    const body = await readJsonBody(req);
+    const info = await inspectAudioSummary(body.filePath);
+    return sendJson(res, 200, info);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/video-tools/scan-merge-audio') {
+    const body = await readJsonBody(req);
+    const result = await scanMergeAudioFolder(body.folderPath, Boolean(body.includeSubfolders));
+    return sendJson(res, 200, result);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/video-tools/split-audio') {
+    const body = await readJsonBody(req);
+    const tooling = await checkTooling();
+    if (!tooling.ready) {
+      return sendJson(res, 500, {
+        error: 'Chưa tìm thấy FFmpeg / FFprobe trên máy. Vui lòng cài FFmpeg và thêm vào PATH.'
+      });
+    }
+    const job = videoToolJobManager.startAudioSplitJob({
+      filePath: body.filePath,
+      partsCount: body.partsCount,
+      outputDir: body.outputDir,
+      outputFormat: body.outputFormat,
+      fastCopy: Boolean(body.fastCopy)
+    });
+    return sendJson(res, 202, job);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/video-tools/merge-audio') {
+    const body = await readJsonBody(req);
+    const tooling = await checkTooling();
+    if (!tooling.ready) {
+      return sendJson(res, 500, {
+        error: 'Chưa tìm thấy FFmpeg / FFprobe trên máy. Vui lòng cài FFmpeg và thêm vào PATH.'
+      });
+    }
+    const job = videoToolJobManager.startAudioMergeJob({
+      filePaths: body.filePaths,
+      outputDir: body.outputDir,
+      outputName: body.outputName,
+      outputFormat: body.outputFormat
+    });
+    return sendJson(res, 202, job);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/video-tools/inspect-image') {
+    const body = await readJsonBody(req);
+    const info = await inspectImageSummary(body.filePath);
+    return sendJson(res, 200, info);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/video-tools/scan-slideshow') {
+    const body = await readJsonBody(req);
+    const result = await scanSlideshowFolder(body.folderPath, Boolean(body.includeSubfolders));
+    return sendJson(res, 200, result);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/video-tools/slideshow') {
+    const body = await readJsonBody(req);
+    const tooling = await checkTooling();
+    if (!tooling.ready) {
+      return sendJson(res, 500, {
+        error: 'Chưa tìm thấy FFmpeg / FFprobe trên máy. Vui lòng cài FFmpeg và thêm vào PATH.'
+      });
+    }
+    const job = videoToolJobManager.startSlideshowJob({
+      imagePaths: body.imagePaths,
+      secondsPerImage: body.secondsPerImage,
+      transitionSeconds: body.transitionSeconds,
+      resolution: body.resolution,
+      audioPath: body.audioPath,
+      outputDir: body.outputDir,
+      outputName: body.outputName
+    });
+    return sendJson(res, 202, job);
+  }
+
+  const videoToolMatch = pathname.match(/^\/api\/video-tools\/jobs\/([^/]+?)(?:\/(events|cancel))?$/);
+  if (videoToolMatch) {
+    return handleJobLifecycle(
+      req,
+      res,
+      videoToolJobManager,
+      decodeURIComponent(videoToolMatch[1]),
+      videoToolMatch[2]
     );
   }
 

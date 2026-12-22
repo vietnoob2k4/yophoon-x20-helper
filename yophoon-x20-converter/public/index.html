@@ -79,6 +79,9 @@
       <button type="button" class="app-tab-btn active" data-app-tab="video" role="tab" aria-selected="true" data-i18n="tabs.video">
         Chuyển đổi Video (MP4)
       </button>
+      <button type="button" class="app-tab-btn" data-app-tab="videotools" role="tab" aria-selected="false" data-i18n="tabs.videoTools">
+        Tách / Ghép Video
+      </button>
       <button type="button" class="app-tab-btn" data-app-tab="manga" role="tab" aria-selected="false" data-i18n="tabs.manga">
         Đổi tên Ảnh / Manga (01, 02...)
       </button>
@@ -1228,6 +1231,241 @@
 
           <div id="failedAlertBanner" class="alert-banner hidden" role="status"></div>
           <div id="failedListWrap" class="failed-list-wrap"></div>
+        </section>
+      </div>
+
+      <div id="videoToolsTabPanel" class="tab-panel hidden">
+        <section class="card control-card">
+          <div class="card-header">
+            <div>
+              <h2 data-i18n="vtools.title">Tách video dài &amp; Ghép nhiều video nhỏ</h2>
+              <p class="hint-text" data-i18n="vtools.subtitle">Chọn chế độ Tách (chia 1 video dài thành nhiều phần đánh số 01, 02...) hoặc Ghép (kéo thả xếp thứ tự các video nhỏ thành 1 video lớn).</p>
+            </div>
+            <div class="vtools-mode-switch" role="group">
+              <button type="button" id="vtoolsModeSplitBtn" class="btn btn-primary btn-sm" data-i18n="vtools.modeSplit">✂️ Tách video</button>
+              <button type="button" id="vtoolsModeMergeBtn" class="btn btn-secondary btn-sm" data-i18n="vtools.modeMerge">🧩 Ghép video</button>
+              <button type="button" id="vtoolsModeAudioSplitBtn" class="btn btn-secondary btn-sm" data-i18n="vtools.modeAudioSplit">🎵 Tách âm thanh</button>
+              <button type="button" id="vtoolsModeAudioMergeBtn" class="btn btn-secondary btn-sm" data-i18n="vtools.modeAudioMerge">🎵 Ghép âm thanh</button>
+              <button type="button" id="vtoolsModeSlideshowBtn" class="btn btn-secondary btn-sm" data-i18n="vtools.modeSlideshow">🖼️ Tạo Slideshow</button>
+            </div>
+          </div>
+
+          <form id="vtoolsSplitForm" class="scan-form">
+            <div class="folder-input-row">
+              <input
+                id="vtoolsSplitFileInput"
+                type="text"
+                class="text-input"
+                data-i18n-placeholder="vtools.splitFilePlaceholder"
+                placeholder="Chọn 1 file video dài cần tách (vd: D:\Videos\movie.mp4)"
+                autocomplete="off"
+                required
+              />
+              <button type="button" id="vtoolsSplitBrowseBtn" class="btn btn-secondary" data-i18n="vtools.browseVideo">
+                Chọn file video...
+              </button>
+              <button type="submit" id="vtoolsSplitStartBtn" class="btn btn-primary" data-i18n="vtools.startSplitBtn">
+                Bắt đầu tách video
+              </button>
+            </div>
+
+            <div class="options-grid">
+              <label class="field">
+                <span class="field-label" data-i18n="vtools.partsCountLabel">Số lượng phần muốn tách (2–1000)</span>
+                <input id="vtoolsSplitCount" type="number" class="text-input" min="2" max="1000" step="1" value="3" />
+              </label>
+              <label id="vtoolsSplitAudioFormatWrap" class="field hidden">
+                <span class="field-label" data-i18n="social.audioFormatLabel">Định dạng âm thanh</span>
+                <select id="vtoolsSplitAudioFormat" class="select-input">
+                  <option value="mp3">MP3 (192k)</option>
+                  <option value="m4a">M4A / AAC (192k)</option>
+                  <option value="wav">WAV (PCM)</option>
+                  <option value="flac">FLAC</option>
+                  <option value="ogg">OGG (Vorbis)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-label" data-i18n="vtools.splitOutputLabel">Thư mục lưu (để trống = lưu cùng thư mục gốc)</span>
+                <div class="inline-pair">
+                  <input id="vtoolsSplitOutputDir" type="text" class="text-input" data-i18n-placeholder="vtools.outputOptional" placeholder="Mặc định: thư mục con split_TenVideo" autocomplete="off" />
+                  <button type="button" id="vtoolsSplitOutBrowseBtn" class="btn btn-secondary btn-sm" data-i18n="common.browseFolder">Chọn thư mục...</button>
+                </div>
+              </label>
+            </div>
+
+            <div class="checkbox-row">
+              <label class="checkbox-item">
+                <input id="vtoolsSplitFastCopy" type="checkbox" />
+                <span data-i18n="vtools.fastCopy">Cắt nhanh giữ nguyên codec (tắt để cắt chính xác từng khung hình &amp; chuẩn MP4 H.264)</span>
+              </label>
+            </div>
+            <p id="vtoolsSplitPreviewHint" class="hint-text"></p>
+          </form>
+
+          <div id="vtoolsMergePane" class="scan-form hidden">
+            <div class="folder-input-row">
+              <input
+                id="vtoolsMergeFolderInput"
+                type="text"
+                class="text-input"
+                data-i18n-placeholder="vtools.mergeFolderPlaceholder"
+                placeholder="Chọn thư mục chứa các video nhỏ hoặc thêm từng file..."
+                autocomplete="off"
+              />
+              <button type="button" id="vtoolsMergeBrowseBtn" class="btn btn-secondary" data-i18n="vtools.browseFolderOrFile">
+                Chọn thư mục / file...
+              </button>
+              <button type="button" id="vtoolsMergeScanBtn" class="btn btn-secondary" data-i18n="vtools.loadVideosBtn">
+                Nạp danh sách video
+              </button>
+              <button type="button" id="vtoolsMergeAddFileBtn" class="btn btn-secondary" data-i18n="vtools.addSingleFileBtn">
+                + Thêm 1 file
+              </button>
+            </div>
+
+            <div class="options-grid">
+              <label class="field">
+                <span class="field-label" data-i18n="vtools.mergeOutNameLabel">Tên file sau khi ghép</span>
+                <input id="vtoolsMergeOutName" type="text" class="text-input" value="merged_video" autocomplete="off" />
+              </label>
+              <label id="vtoolsMergeAudioFormatWrap" class="field hidden">
+                <span class="field-label" data-i18n="social.audioFormatLabel">Định dạng âm thanh</span>
+                <select id="vtoolsMergeAudioFormat" class="select-input">
+                  <option value="mp3">MP3 (192k)</option>
+                  <option value="m4a">M4A / AAC (192k)</option>
+                  <option value="wav">WAV (PCM)</option>
+                  <option value="flac">FLAC</option>
+                  <option value="ogg">OGG (Vorbis)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-label" data-i18n="vtools.mergeOutDirLabel">Thư mục lưu file ghép (để trống = cùng thư mục video đầu tiên)</span>
+                <div class="inline-pair">
+                  <input id="vtoolsMergeOutDir" type="text" class="text-input" autocomplete="off" />
+                  <button type="button" id="vtoolsMergeOutBrowseBtn" class="btn btn-secondary btn-sm" data-i18n="common.browseFolder">Chọn thư mục...</button>
+                </div>
+              </label>
+            </div>
+
+            <div class="results-header" style="margin-top:6px">
+              <div>
+                <strong data-i18n="vtools.mergeOrderTitle">Thứ tự ghép video (kéo thả để xếp trước / sau)</strong>
+                <p id="vtoolsMergeSummary" class="hint-text"></p>
+              </div>
+              <div class="results-actions">
+                <button type="button" id="vtoolsMergeClearBtn" class="btn btn-secondary btn-sm" data-i18n="failed.clearAllBtn">Xóa tất cả</button>
+                <button type="button" id="vtoolsMergeStartBtn" class="btn btn-primary" disabled data-i18n="vtools.startMergeBtn">
+                  🧩 Ghép thành 1 video
+                </button>
+              </div>
+            </div>
+
+            <div id="vtoolsMergeList" class="vtools-merge-list"></div>
+          </div>
+
+          <div id="vtoolsSlideshowPane" class="scan-form hidden">
+            <div class="folder-input-row">
+              <input
+                id="vtoolsSlideFolderInput"
+                type="text"
+                class="text-input"
+                data-i18n-placeholder="vtools.slideFolderPlaceholder"
+                placeholder="Chọn thư mục chứa bộ ảnh hoặc thêm từng ảnh..."
+                autocomplete="off"
+              />
+              <button type="button" id="vtoolsSlideBrowseBtn" class="btn btn-secondary" data-i18n="vtools.browseFolderOrFile">
+                Chọn thư mục / file...
+              </button>
+              <button type="button" id="vtoolsSlideScanBtn" class="btn btn-secondary" data-i18n="vtools.loadImagesBtn">
+                Nạp bộ ảnh
+              </button>
+              <button type="button" id="vtoolsSlideAddFileBtn" class="btn btn-secondary" data-i18n="vtools.addSingleImageBtn">
+                + Thêm 1 ảnh
+              </button>
+            </div>
+
+            <div class="options-grid">
+              <label class="field">
+                <span class="field-label" data-i18n="vtools.slideSecPerImgLabel">Thời gian hiển thị mỗi ảnh (giây)</span>
+                <input id="vtoolsSlideSecPerImg" type="number" class="text-input" min="0.3" max="120" step="0.5" value="3" />
+              </label>
+              <label class="field">
+                <span class="field-label" data-i18n="vtools.slideTransSecLabel">Khoảng thời gian chuyển cảnh giữa các ảnh (giây, 0 = không mờ dần)</span>
+                <input id="vtoolsSlideTransSec" type="number" class="text-input" min="0" max="5" step="0.1" value="0.5" />
+              </label>
+            </div>
+
+            <div class="options-grid">
+              <label class="field">
+                <span class="field-label" data-i18n="vtools.slideResolutionLabel">Độ phân giải video Slideshow</span>
+                <select id="vtoolsSlideResolution" class="select-input">
+                  <option value="1280x720">1280 × 720 (HD 720p)</option>
+                  <option value="1920x1080">1920 × 1080 (Full HD 1080p)</option>
+                  <option value="800x480">800 × 480 (Yophoon X20)</option>
+                  <option value="160x128">160 × 128 (Benjie K8)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-label" data-i18n="vtools.slideAudioLabel">Nhạc nền (tùy chọn)</span>
+                <div class="inline-pair">
+                  <input id="vtoolsSlideAudioInput" type="text" class="text-input" data-i18n-placeholder="vtools.slideAudioPlaceholder" placeholder="Không bắt buộc (MP3/M4A/WAV...)" autocomplete="off" />
+                  <button type="button" id="vtoolsSlideAudioBrowseBtn" class="btn btn-secondary btn-sm" data-i18n="vtools.browseAudio">Chọn file âm thanh...</button>
+                </div>
+              </label>
+            </div>
+
+            <div class="options-grid">
+              <label class="field">
+                <span class="field-label" data-i18n="vtools.slideOutNameLabel">Tên file video Slideshow (.mp4)</span>
+                <input id="vtoolsSlideOutName" type="text" class="text-input" value="slideshow" autocomplete="off" />
+              </label>
+              <label class="field">
+                <span class="field-label" data-i18n="vtools.mergeOutDirLabel">Thư mục lưu (để trống = cùng thư mục ảnh đầu tiên)</span>
+                <div class="inline-pair">
+                  <input id="vtoolsSlideOutDir" type="text" class="text-input" autocomplete="off" />
+                  <button type="button" id="vtoolsSlideOutBrowseBtn" class="btn btn-secondary btn-sm" data-i18n="common.browseFolder">Chọn thư mục...</button>
+                </div>
+              </label>
+            </div>
+
+            <div class="results-header" style="margin-top:6px">
+              <div>
+                <strong data-i18n="vtools.slideOrderTitle">Thứ tự ảnh trong Slideshow (kéo thả để xếp trước / sau)</strong>
+                <p id="vtoolsSlideSummary" class="hint-text"></p>
+              </div>
+              <div class="results-actions">
+                <button type="button" id="vtoolsSlideClearBtn" class="btn btn-secondary btn-sm" data-i18n="failed.clearAllBtn">Xóa tất cả</button>
+                <button type="button" id="vtoolsSlideStartBtn" class="btn btn-primary" disabled data-i18n="vtools.startSlideshowBtn">
+                  🖼️ Tạo video Slideshow
+                </button>
+              </div>
+            </div>
+
+            <div id="vtoolsSlideList" class="vtools-merge-list"></div>
+          </div>
+        </section>
+
+        <section id="vtoolsAlertBanner" class="alert-banner hidden" role="status"></section>
+
+        <section id="vtoolsProgressCard" class="card hidden">
+          <div class="card-header">
+            <h2 id="vtoolsProgressTitle" data-i18n="vtools.progressTitle">Tiến trình xử lý video</h2>
+            <div class="progress-actions">
+              <button type="button" id="vtoolsOpenFolderBtn" class="btn btn-secondary btn-sm hidden" data-i18n="common.openOutputFolder">
+                Mở thư mục kết quả
+              </button>
+              <button type="button" id="vtoolsCancelBtn" class="btn btn-danger btn-sm" data-i18n="common.cancel">Hủy</button>
+            </div>
+          </div>
+
+          <div class="overall-progress-wrap">
+            <div class="progress-bar-track large">
+              <div id="vtoolsProgressBar" class="progress-bar-fill" style="width: 0%"></div>
+            </div>
+            <span id="vtoolsProgressLabel" class="mono-text">0%</span>
+          </div>
+
+          <div id="vtoolsResultList" class="job-items-list" style="margin-top:12px"></div>
         </section>
       </div>
 
