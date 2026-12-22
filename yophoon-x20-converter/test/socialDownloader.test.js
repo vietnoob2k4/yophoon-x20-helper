@@ -6,7 +6,16 @@ import path from 'node:path';
 import test from 'node:test';
 import { promisify } from 'node:util';
 import { cookieTextToNetscapeContent } from '../src/httpClient.js';
-import { getHistoryPaths, hasHistoryKey, readDownloadHistory, recordDownloadHistory } from '../src/downloadHistory.js';
+import {
+  deleteFailedDownload,
+  getHistoryPaths,
+  hasHistoryKey,
+  readDownloadHistory,
+  readFailedDownloads,
+  recordDownloadHistory,
+  recordFailedDownload
+} from '../src/downloadHistory.js';
+import { socialJobManager } from '../src/socialJobs.js';
 import { createAppServer } from '../src/server.js';
 import {
   buildGalleryDlArgs,
@@ -308,6 +317,116 @@ test('downloadHistory records unique entries to JSON file and CLI builders inclu
     assert.ok(gdlArgs.includes(paths.galleryDlArchive));
   } finally {
     await fs.rm(histDir, { recursive: true, force: true });
+  }
+});
+
+test('buildYtDlpArgs supports audio-only YouTube downloads with mp3/m4a format selection', () => {
+  const mp3Args = buildYtDlpArgs('https://www.youtube.com/@SomeChannel', {
+    outputDir: '/tmp/yt-audio',
+    mediaType: 'audio',
+    audioFormat: 'mp3'
+  });
+  assert.ok(mp3Args.includes('-x'));
+  assert.ok(mp3Args.includes('--audio-format'));
+  assert.equal(mp3Args[mp3Args.indexOf('--audio-format') + 1], 'mp3');
+  assert.equal(mp3Args[mp3Args.indexOf('-f') + 1], 'bestaudio/best');
+
+  const m4aArgs = buildYtDlpArgs('https://youtu.be/abc123', {
+    outputDir: '/tmp/yt-audio',
+    mediaType: 'audio',
+    audioFormat: 'm4a'
+  });
+  assert.equal(m4aArgs[m4aArgs.indexOf('--audio-format') + 1], 'm4a');
+
+  const fallbackArgs = buildYtDlpArgs('https://youtu.be/abc123', {
+    outputDir: '/tmp/yt-audio',
+    mediaType: 'audio',
+    audioFormat: 'invalid_fmt'
+  });
+  assert.equal(fallbackArgs[fallbackArgs.indexOf('--audio-format') + 1], 'mp3');
+});
+
+test('failed downloads are recorded with full config and can be listed, deleted, or cleared', async () => {
+  const histDir = await fs.mkdtemp(path.join(os.tmpdir(), 'x20-failed-test-'));
+  try {
+    const { failedFile } = getHistoryPaths(histDir);
+
+    await recordFailedDownload(
+      {
+        id: 'fail-1',
+        url: 'https://www.youtube.com/@FailedChan',
+        platform: 'youtube',
+        sourceTab: 'social',
+        error: 'Sign in to confirm',
+        config: {
+          outputDir: '/tmp/out',
+          mediaType: 'audio',
+          audioFormat: 'mp3',
+          maxItems: 50,
+          cookieMode: 'browser',
+          cookieBrowser: 'firefox',
+          proxyEnabled: true,
+          proxyUrl: 'http://127.0.0.1:40000'
+        }
+      },
+      histDir
+    );
+
+    let data = await readFailedDownloads(failedFile);
+    assert.equal(data.entries.length, 1);
+    assert.equal(data.entries[0].config.mediaType, 'audio');
+    assert.equal(data.entries[0].config.audioFormat, 'mp3');
+    assert.equal(data.entries[0].config.cookieBrowser, 'firefox');
+    assert.equal(data.entries[0].config.proxyEnabled, true);
+
+    // Deleting by id removes only that entry
+    await deleteFailedDownload({ id: 'fail-1' }, histDir);
+    data = await readFailedDownloads(failedFile);
+    assert.equal(data.entries.length, 0);
+
+    // SocialJobManager records failed job into historyDir when download fails
+    const job = await socialJobManager.startJob({
+      urlsText: 'https://www.instagram.com/nonexistent_test_profile_xyz/',
+      outputDir: histDir,
+      mediaType: 'both',
+      cookieMode: 'browser',
+      cookieBrowser: 'unknown_browser_fail',
+      historyDir: histDir
+    });
+    for (let i = 0; i < 60; i += 1) {
+      const cur = socialJobManager.getJob(job.id);
+      if (['completed', 'failed', 'completed_with_errors', 'cancelled'].includes(cur.status)) break;
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    data = await readFailedDownloads(failedFile);
+    assert.equal(data.entries.length, 1);
+    assert.equal(data.entries[0].url, 'https://www.instagram.com/nonexistent_test_profile_xyz/');
+    assert.equal(data.entries[0].config.cookieMode, 'browser');
+    assert.equal(data.entries[0].config.cookieBrowser, 'unknown_browser_fail');
+
+    // Clear all
+    await deleteFailedDownload({ all: true }, histDir);
+    data = await readFailedDownloads(failedFile);
+    assert.equal(data.entries.length, 0);
+  } finally {
+    await fs.rm(histDir, { recursive: true, force: true });
+  }
+});
+
+test('HTTP /api/social/failed and /api/social/failed/delete respond with valid JSON', async () => {
+  const server = createAppServer();
+  try {
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address();
+    const res = await fetch(`http://127.0.0.1:${port}/api/social/failed`, {
+      headers: { Origin: `http://127.0.0.1:${port}` }
+    });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.ok, true);
+    assert.ok(Array.isArray(data.entries));
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
   }
 });
 

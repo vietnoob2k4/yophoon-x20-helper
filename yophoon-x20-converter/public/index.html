@@ -43,6 +43,23 @@
       </div>
     </header>
 
+    <div id="featureSearchWrap" class="feature-search-wrap">
+      <div class="feature-search-box">
+        <span class="feature-search-icon" aria-hidden="true">🔍</span>
+        <input
+          id="featureSearchInput"
+          type="search"
+          class="text-input feature-search-input"
+          data-i18n-placeholder="search.placeholder"
+          placeholder="Tìm chức năng... (vd: máy in, youtube, mp3, pdf, manga, chia video, cookies, drive...)"
+          autocomplete="off"
+          aria-expanded="false"
+          aria-controls="featureSearchResults"
+        />
+      </div>
+      <div id="featureSearchResults" class="feature-search-results hidden" role="listbox"></div>
+    </div>
+
     <details class="card proxy-card">
       <summary data-i18n="proxy.title">Cloudflare WARP / Proxy cho lượt tải</summary>
       <div class="proxy-content">
@@ -76,6 +93,9 @@
       </button>
       <button type="button" class="app-tab-btn" data-app-tab="duplicates" role="tab" aria-selected="false" data-i18n="tabs.duplicates">
         Quét Ảnh / Video trùng
+      </button>
+      <button type="button" id="failedTabBtn" class="app-tab-btn" data-app-tab="failed" role="tab" aria-selected="false" data-i18n="tabs.failed">
+        Tải thất bại
       </button>
       <button type="button" id="vaultTabBtn" class="app-tab-btn hidden" data-app-tab="vault" role="tab" aria-selected="false" data-i18n="tabs.vault">
         Vault
@@ -792,9 +812,21 @@
               <label class="field">
                 <span class="field-label" data-i18n="social.mediaTypeLabel">Loại nội dung muốn tải</span>
                 <select id="socialMediaType" class="select-input">
-                  <option value="both" data-i18n="social.mediaBoth">Cả Ảnh & Video (gallery-dl)</option>
+                  <option value="both" data-i18n="social.mediaBoth">Cả Ảnh & Video (gallery-dl / yt-dlp)</option>
                   <option value="image" data-i18n="social.mediaImage">Chỉ tải Ảnh (gallery-dl)</option>
                   <option value="video" data-i18n="social.mediaVideo">Chỉ tải Video (yt-dlp)</option>
+                  <option value="audio" data-i18n="social.mediaAudio">Chỉ tải Âm thanh / Nhạc (yt-dlp)</option>
+                </select>
+              </label>
+
+              <label id="socialAudioFormatWrap" class="field hidden">
+                <span class="field-label" data-i18n="social.audioFormatLabel">Định dạng âm thanh</span>
+                <select id="socialAudioFormat" class="select-input">
+                  <option value="mp3" data-i18n="social.audioMp3">MP3 (Phổ biến, hợp X20 / K8)</option>
+                  <option value="m4a" data-i18n="social.audioM4a">M4A / AAC</option>
+                  <option value="wav" data-i18n="social.audioWav">WAV</option>
+                  <option value="flac" data-i18n="social.audioFlac">FLAC (Không nén)</option>
+                  <option value="opus" data-i18n="social.audioOpus">OPUS</option>
                 </select>
               </label>
 
@@ -1001,10 +1033,23 @@
         <section class="card control-card">
           <div class="card-header">
             <div>
-              <h2 data-i18n="vault.step1Title">1. Tải toàn bộ trang (R34 / Pawchive / IMHentai / Vi-Hentai / NhatTruyenQQ)</h2>
-              <p class="hint-text" data-i18n-html="vault.step1Hint">Nhập mỗi dòng 1 link trang tìm kiếm, tag, tác giả hoặc bộ truyện (hỗ trợ <code>rule34.xxx</code>, <code>pawchive.pw</code>, <code>imhentai.xxx</code>, <code>vi-hentai.moe</code>, <code>nhattruyenqq.com</code>...). Nếu là bộ truyện nhiều tập sẽ tải toàn bộ các tập và tự chuyển ảnh sang <code>.jpg</code>. Nhấn <code>Ctrl+Shift+H</code> hoặc bấm 5 lần logo X20 để ẩn lại.</p>
+              <h2 data-i18n="vault.step1Title">1. Tải toàn bộ trang (R34 / Pawchive / IMHentai / LeakGallery / Vi-Hentai / NhatTruyenQQ)</h2>
+              <p class="hint-text" data-i18n-html="vault.step1Hint">Nhập mỗi dòng 1 link trang tìm kiếm, tag, tác giả hoặc bộ truyện. Nếu là bộ truyện nhiều tập sẽ tải toàn bộ các tập và tự chuyển ảnh sang <code>.jpg</code>. Nhấn <code>Ctrl+Shift+H</code> hoặc bấm 5 lần logo X20 để ẩn lại.</p>
             </div>
             <span id="vaultToolingBadge" class="status-pill status-neutral" data-i18n="social.toolingChecking">Đang kiểm tra yt-dlp / gallery-dl...</span>
+          </div>
+
+          <div class="vault-supported-sites">
+            <div class="vault-sites-title" data-i18n="vault.supportedSitesTitle">Các trang hỗ trợ tải về trong Vault:</div>
+            <div class="vault-sites-grid">
+              <div class="vault-site-badge"><strong>LeakGallery</strong><span>leakgallery.com</span></div>
+              <div class="vault-site-badge"><strong>Rule34</strong><span>rule34.xxx · rule34.paheal.net · rule34.us · rule34video.com</span></div>
+              <div class="vault-site-badge"><strong>Pawchive</strong><span>pawchive.pw · pawchive.st · pawchive.net · pawchive.com</span></div>
+              <div class="vault-site-badge"><strong>IMHentai</strong><span>imhentai.xxx · imhentai.com</span></div>
+              <div class="vault-site-badge"><strong>Vi-Hentai</strong><span>vi-hentai.moe · vi-hentai.pro</span></div>
+              <div class="vault-site-badge"><strong>NhatTruyenQQ</strong><span>nhattruyenqq.com</span></div>
+              <div class="vault-site-badge"><strong data-i18n="vault.otherSocialLabel">Mạng xã hội</strong><span>youtube.com · instagram.com · facebook.com · x.com · tiktok.com · t.me</span></div>
+            </div>
           </div>
 
           <form id="vaultDownloadForm" class="scan-form">
@@ -1145,6 +1190,47 @@
         </section>
       </div>
 
+      <div id="failedTabPanel" class="tab-panel hidden">
+        <section class="card control-card">
+          <div class="card-header">
+            <div>
+              <h2 data-i18n="failed.title">Danh sách lượt tải về thất bại</h2>
+              <p class="hint-text" data-i18n="failed.subtitle">Bấm "Cấu hình tải lại" để nạp lại URL, thư mục lưu, cookies, proxy và các tùy chọn của lần tải lỗi để bạn sửa lại và thử lại.</p>
+            </div>
+            <div class="results-actions">
+              <button type="button" id="failedRefreshBtn" class="btn btn-secondary btn-sm" data-i18n="printer.refreshPrinters">Làm mới</button>
+              <button type="button" id="failedClearBtn" class="btn btn-danger btn-sm" data-i18n="failed.clearAllBtn">Xóa tất cả</button>
+            </div>
+          </div>
+
+          <p id="failedHistoryPathHint" class="hint-text" style="margin-bottom:12px"></p>
+
+          <div class="failed-filter-bar">
+            <input
+              id="failedSearchInput"
+              type="search"
+              class="text-input"
+              data-i18n-placeholder="failed.searchPlaceholder"
+              placeholder="Tìm theo URL, thông báo lỗi hoặc thư mục..."
+              autocomplete="off"
+            />
+            <select id="failedPlatformFilter" class="select-input">
+              <option value="all" data-i18n="failed.filterAllPlatforms">Tất cả nền tảng</option>
+            </select>
+            <select id="failedSourceFilter" class="select-input">
+              <option value="all" data-i18n="failed.filterAllSources">Tất cả nguồn</option>
+              <option value="social">Social</option>
+              <option value="vault">Vault</option>
+            </select>
+            <button type="button" id="failedResetFiltersBtn" class="btn btn-secondary btn-sm hidden" data-i18n="failed.resetFilters">Xóa lọc</button>
+          </div>
+          <p id="failedFilterStatus" class="hint-text" style="margin-bottom:10px"></p>
+
+          <div id="failedAlertBanner" class="alert-banner hidden" role="status"></div>
+          <div id="failedListWrap" class="failed-list-wrap"></div>
+        </section>
+      </div>
+
       <div id="printerTabPanel" class="tab-panel hidden">
         <section class="card control-card">
           <div class="card-header">
@@ -1180,6 +1266,11 @@
                   </select>
                   <button type="button" id="printerRefreshBtn" class="btn btn-secondary btn-sm" data-i18n="printer.refreshPrinters">Làm mới</button>
                 </div>
+                <label class="checkbox-item" style="margin-top:6px">
+                  <input id="printerConnectedOnly" type="checkbox" checked />
+                  <span data-i18n="printer.connectedOnly">Chỉ hiện máy in đang kết nối (Online)</span>
+                </label>
+                <span id="printerListStatus" class="hint-text"></span>
               </label>
 
               <label class="field">

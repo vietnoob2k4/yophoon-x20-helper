@@ -34,7 +34,7 @@ import { printerJobManager } from './printerJobs.js';
 import { IMAGE_EXTENSIONS } from './imageCompatibility.js';
 import { browseDirectory, scanFolder } from './scanner.js';
 import { checkSocialTooling, extractBrowserCookiesToFile } from './socialDownloader.js';
-import { getHistoryPaths } from './downloadHistory.js';
+import { deleteFailedDownload, getHistoryPaths, readFailedDownloads } from './downloadHistory.js';
 import { socialJobManager } from './socialJobs.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -491,6 +491,32 @@ async function handleApi(req, res, urlObj) {
     });
   }
 
+  if (req.method === 'GET' && pathname === '/api/social/failed') {
+    assertTelegramLocalRequest(req);
+    const { failedFile } = getHistoryPaths();
+    const data = await readFailedDownloads(failedFile);
+    return sendJson(res, 200, {
+      ok: true,
+      failedFile,
+      entries: data.entries
+    });
+  }
+
+  if (req.method === 'POST' && pathname === '/api/social/failed/delete') {
+    assertTelegramLocalRequest(req);
+    const body = await readJsonBody(req);
+    await deleteFailedDownload({
+      id: body.id || null,
+      all: Boolean(body.all)
+    });
+    const { failedFile } = getHistoryPaths();
+    const data = await readFailedDownloads(failedFile);
+    return sendJson(res, 200, {
+      ok: true,
+      entries: data.entries
+    });
+  }
+
   if (req.method === 'POST' && pathname === '/api/social/download') {
     assertTelegramLocalRequest(req);
     const body = await readJsonBody(req);
@@ -501,6 +527,7 @@ async function handleApi(req, res, urlObj) {
       deviceId: body.deviceId,
       outputDir: body.outputDir,
       mediaType: body.mediaType,
+      audioFormat: body.audioFormat,
       maxItems: body.maxItems,
       cookieMode: body.cookieMode,
       cookieBrowser: body.cookieBrowser,
@@ -524,6 +551,7 @@ async function handleApi(req, res, urlObj) {
       deviceId: body.deviceId,
       outputDir: body.outputDir,
       mediaType: body.mediaType,
+      audioFormat: body.audioFormat,
       maxItems: body.maxItems,
       cookieMode: body.cookieMode,
       cookieBrowser: body.cookieBrowser,

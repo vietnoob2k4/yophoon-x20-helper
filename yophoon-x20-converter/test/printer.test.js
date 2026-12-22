@@ -272,4 +272,26 @@ test('parseCupsPrintersOutput and formatCupsMediaOption parse CUPS printers and 
   assert.equal(formatCupsMediaOption('A6', 105, 148), 'A6');
   assert.equal(formatCupsMediaOption('B5', 176, 250), 'B5');
   assert.equal(formatCupsMediaOption('custom', 90, 130), 'Custom.90x130mm');
+
+  // Multiple printers with connected vs disconnected/disabled states
+  const multiLong = [
+    'printer Offline_Printer disabled since Tue 22 Dec 2026 -',
+    '\tAlerts: offline',
+    'printer Canon_MF260_II_Series is idle.  enabled since Tue 22 Dec 2026',
+    '\tAlerts: none',
+    'printer Epson_L3210 is idle.  enabled since Tue 22 Dec 2026',
+    '\tAlerts: none'
+  ].join('\n');
+  const acceptOut = [
+    'Offline_Printer not accepting requests since Tue 22 Dec 2026',
+    'Canon_MF260_II_Series accepting requests since Tue 22 Dec 2026',
+    'Epson_L3210 accepting requests since Tue 22 Dec 2026'
+  ].join('\n');
+  const multiParsed = parseCupsPrintersOutput(multiLong, acceptOut);
+  assert.equal(multiParsed.printers.length, 3);
+  assert.equal(multiParsed.printers[0].connected, false);
+  assert.equal(multiParsed.printers[1].connected, true);
+  assert.equal(multiParsed.printers[2].connected, true);
+  // Default falls back to the first connected printer instead of offline printer
+  assert.equal(multiParsed.defaultPrinter, 'Canon_MF260_II_Series');
 });

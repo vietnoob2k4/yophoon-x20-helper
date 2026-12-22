@@ -4,6 +4,7 @@ import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import { cleanPathInput } from './config.js';
 import { downloadSocialItem, parseSocialUrls } from './socialDownloader.js';
+import { deleteFailedDownload, recordFailedDownload } from './downloadHistory.js';
 
 class SocialJobManager {
   constructor() {
@@ -42,12 +43,15 @@ class SocialJobManager {
     const job = {
       id: jobId,
       deviceId: params.deviceId === 'k8' ? 'k8' : 'x20',
+      allowArchive: Boolean(params.allowArchive),
+      historyDir: params.historyDir || undefined,
       outputFolder: outputDir,
       convertForX20: params.convertForX20 === true,
       telegramUseAccount: params.telegramUseAccount === true,
       proxyEnabled: Boolean(proxyUrl),
       proxyUrl,
       mediaType: params.mediaType || 'both',
+      audioFormat: params.audioFormat || 'mp3',
       maxItems: Math.max(0, Number(params.maxItems) || 0),
       cookieMode: params.cookieMode || 'none',
       cookieBrowser: params.cookieBrowser || 'chrome',
@@ -92,6 +96,7 @@ class SocialJobManager {
       outputFolder: job.outputFolder,
       convertForX20: job.convertForX20,
       mediaType: job.mediaType,
+      audioFormat: job.audioFormat,
       maxItems: job.maxItems,
       status: job.status,
       total: job.items.length,
@@ -128,6 +133,7 @@ class SocialJobManager {
             deviceId: job.deviceId,
             telegramUseAccount: job.telegramUseAccount,
             mediaType: job.mediaType,
+            audioFormat: job.audioFormat,
             maxItems: job.maxItems,
             cookieMode: job.cookieMode,
             cookieBrowser: job.cookieBrowser,
@@ -135,7 +141,8 @@ class SocialJobManager {
             cookieText: job.cookieText,
             skipDuplicates: job.skipDuplicates,
             convertForX20: job.convertForX20,
-            convertToJpg: job.convertToJpg
+            convertToJpg: job.convertToJpg,
+            historyDir: job.historyDir
           },
           (prog) => {
             item.tool = prog.tool;
@@ -155,6 +162,10 @@ class SocialJobManager {
         item.status = 'done';
         item.tool = result.tool;
         item.downloadedCount = result.downloadedCount;
+        await deleteFailedDownload(
+          { url: item.url, sourceTab: job.allowArchive ? 'vault' : 'social' },
+          job.historyDir
+        );
       } catch (err) {
         if (job.controller.signal.aborted) {
           item.status = 'cancelled';
@@ -162,6 +173,32 @@ class SocialJobManager {
         } else {
           item.status = 'failed';
           item.error = err.message;
+          await recordFailedDownload(
+            {
+              url: item.url,
+              platform: item.platform,
+              sourceTab: job.allowArchive ? 'vault' : 'social',
+              error: err.message,
+              config: {
+                deviceId: job.deviceId,
+                outputDir: job.outputFolder,
+                mediaType: job.mediaType,
+                audioFormat: job.audioFormat,
+                maxItems: job.maxItems,
+                cookieMode: job.cookieMode,
+                cookieBrowser: job.cookieBrowser,
+                cookieFile: job.cookieFile,
+                cookieText: job.cookieText,
+                proxyEnabled: job.proxyEnabled,
+                proxyUrl: job.proxyUrl,
+                convertForX20: job.convertForX20,
+                convertToJpg: job.convertToJpg,
+                telegramUseAccount: job.telegramUseAccount,
+                skipDuplicates: job.skipDuplicates
+              }
+            },
+            job.historyDir
+          );
         }
       }
 

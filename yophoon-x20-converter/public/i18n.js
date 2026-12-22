@@ -1486,6 +1486,168 @@
     }
   };
   for (const lang of SUPPORTED_LANGS) Object.assign(TRANSLATIONS[lang], HISTORY_TEXT[lang]);
+  const AUDIO_DOWNLOAD_TEXT = {
+    vi: {
+      'social.mediaBoth': 'Cả Ảnh & Video (gallery-dl / yt-dlp)',
+      'social.mediaAudio': 'Chỉ tải Âm thanh / Nhạc (yt-dlp)',
+      'social.audioFormatLabel': 'Định dạng âm thanh',
+      'social.audioMp3': 'MP3 (Phổ biến, hợp X20 / K8)',
+      'social.audioM4a': 'M4A / AAC',
+      'social.audioWav': 'WAV',
+      'social.audioFlac': 'FLAC (Không nén)',
+      'social.audioOpus': 'OPUS'
+    },
+    en: {
+      'social.mediaBoth': 'Photos & Videos (gallery-dl / yt-dlp)',
+      'social.mediaAudio': 'Audio only / Music (yt-dlp)',
+      'social.audioFormatLabel': 'Audio format',
+      'social.audioMp3': 'MP3 (Universal, X20 / K8 compatible)',
+      'social.audioM4a': 'M4A / AAC',
+      'social.audioWav': 'WAV',
+      'social.audioFlac': 'FLAC (Lossless)',
+      'social.audioOpus': 'OPUS'
+    },
+    ru: {
+      'social.mediaBoth': 'Фото и видео (gallery-dl / yt-dlp)',
+      'social.mediaAudio': 'Только аудио / музыка (yt-dlp)',
+      'social.audioFormatLabel': 'Формат аудио',
+      'social.audioMp3': 'MP3 (Универсальный, для X20 / K8)',
+      'social.audioM4a': 'M4A / AAC',
+      'social.audioWav': 'WAV',
+      'social.audioFlac': 'FLAC (Без потерь)',
+      'social.audioOpus': 'OPUS'
+    }
+  };
+  for (const lang of SUPPORTED_LANGS) Object.assign(TRANSLATIONS[lang], AUDIO_DOWNLOAD_TEXT[lang]);
+  const VAULT_SITES_TEXT = {
+    vi: {
+      'vault.supportedSitesTitle': 'Các trang hỗ trợ tải về trong Vault:',
+      'vault.otherSocialLabel': 'Mạng xã hội'
+    },
+    en: {
+      'vault.supportedSitesTitle': 'Supported sites in Vault:',
+      'vault.otherSocialLabel': 'Social networks'
+    },
+    ru: {
+      'vault.supportedSitesTitle': 'Поддерживаемые сайты в Vault:',
+      'vault.otherSocialLabel': 'Соцсети'
+    }
+  };
+  for (const lang of SUPPORTED_LANGS) Object.assign(TRANSLATIONS[lang], VAULT_SITES_TEXT[lang]);
+  const PRINTER_CONN_TEXT = {
+    vi: {
+      'printer.connectedOnly': 'Chỉ hiện máy in đang kết nối (Online)',
+      'printer.connectedCountLabel': 'Đang kết nối',
+      'printer.noConnectedPrinter': '-- Không có máy in đang kết nối (bỏ tích để xem máy ngoại tuyến) --',
+      'printer.stateOnline': 'Đang kết nối',
+      'printer.stateOffline': 'Ngoại tuyến'
+    },
+    en: {
+      'printer.connectedOnly': 'Show connected printers only (Online)',
+      'printer.connectedCountLabel': 'Connected',
+      'printer.noConnectedPrinter': '-- No connected printers (uncheck to show offline printers) --',
+      'printer.stateOnline': 'Online',
+      'printer.stateOffline': 'Offline'
+    },
+    ru: {
+      'printer.connectedOnly': 'Только подключённые принтеры (Online)',
+      'printer.connectedCountLabel': 'Подключено',
+      'printer.noConnectedPrinter': '-- Нет подключённых принтеров (снимите галочку для просмотра всех) --',
+      'printer.stateOnline': 'Онлайн',
+      'printer.stateOffline': 'Офлайн'
+    }
+  };
+  for (const lang of SUPPORTED_LANGS) Object.assign(TRANSLATIONS[lang], PRINTER_CONN_TEXT[lang]);
+  const SEARCH_TEXT = {
+    vi: {
+      'search.placeholder': 'Tìm chức năng... (vd: máy in, youtube, mp3, pdf, manga, chia video, cookies, drive...)',
+      'search.empty': 'Không tìm thấy chức năng phù hợp.',
+      'search.tagDevice': 'Thiết bị',
+      'search.tagTab': 'Chức năng',
+      'search.tagTool': 'Công cụ'
+    },
+    en: {
+      'search.placeholder': 'Search features... (e.g. printer, youtube, mp3, pdf, manga, split, cookies, drive...)',
+      'search.empty': 'No matching feature found.',
+      'search.tagDevice': 'Device',
+      'search.tagTab': 'Feature',
+      'search.tagTool': 'Tool'
+    },
+    ru: {
+      'search.placeholder': 'Поиск функции... (напр. принтер, youtube, mp3, pdf, манга, cookies, drive...)',
+      'search.empty': 'Функция не найдена.',
+      'search.tagDevice': 'Устройство',
+      'search.tagTab': 'Функция',
+      'search.tagTool': 'Инструмент'
+    }
+  };
+  for (const lang of SUPPORTED_LANGS) Object.assign(TRANSLATIONS[lang], SEARCH_TEXT[lang]);
+  const FAILED_TAB_TEXT = {
+    vi: {
+      'tabs.failed': 'Tải thất bại',
+      'failed.title': 'Danh sách lượt tải về thất bại',
+      'failed.subtitle': 'Bấm "Cấu hình tải lại" để nạp lại URL, thư mục lưu, cookies, proxy và các tùy chọn của lần tải lỗi để bạn sửa lại và thử lại.',
+      'failed.clearAllBtn': 'Xóa tất cả',
+      'failed.reconfigureBtn': '⚙️ Cấu hình tải lại',
+      'failed.deleteBtn': 'Xóa',
+      'failed.empty': 'Chưa có lượt tải về nào bị thất bại.',
+      'failed.loadedBanner': 'Đã nạp lại cấu hình từ lần tải lỗi. Hãy kiểm tra/sửa lại các tùy chọn (cookies, proxy, định dạng...) rồi bấm Bắt đầu tải.',
+      'failed.fileLabel': 'File lưu lỗi:'
+    },
+    en: {
+      'tabs.failed': 'Failed downloads',
+      'failed.title': 'Failed downloads history',
+      'failed.subtitle': 'Click "Reconfigure & retry" to load the URL, folder, cookies, proxy, and options from the failed run so you can edit and retry.',
+      'failed.clearAllBtn': 'Clear all',
+      'failed.reconfigureBtn': '⚙️ Reconfigure & retry',
+      'failed.deleteBtn': 'Delete',
+      'failed.empty': 'No failed downloads recorded.',
+      'failed.loadedBanner': 'Failed job configuration loaded. Adjust your settings (cookies, proxy, format, etc.) and start downloading again.',
+      'failed.fileLabel': 'Failures file:'
+    },
+    ru: {
+      'tabs.failed': 'Ошибки загрузки',
+      'failed.title': 'История неудачных загрузок',
+      'failed.subtitle': 'Нажмите «Настроить и повторить», чтобы загрузить URL, папку, cookies, прокси и параметры ошибки для исправления и повтора.',
+      'failed.clearAllBtn': 'Очистить всё',
+      'failed.reconfigureBtn': '⚙️ Настроить и повторить',
+      'failed.deleteBtn': 'Удалить',
+      'failed.empty': 'Неудачных загрузок пока нет.',
+      'failed.loadedBanner': 'Настройки неудачной загрузки восстановлены. Исправьте параметры и повторите загрузку.',
+      'failed.fileLabel': 'Файл ошибок:'
+    }
+  };
+  for (const lang of SUPPORTED_LANGS) Object.assign(TRANSLATIONS[lang], FAILED_TAB_TEXT[lang]);
+  const SEARCH_FILTER_TEXT = {
+    vi: {
+      'search.filterAll': 'Tất cả',
+      'failed.searchPlaceholder': 'Tìm theo URL, thông báo lỗi hoặc thư mục...',
+      'failed.filterAllPlatforms': 'Tất cả nền tảng',
+      'failed.filterAllSources': 'Tất cả nguồn',
+      'failed.resetFilters': 'Xóa lọc',
+      'failed.noFilterMatch': 'Không có lượt tải lỗi nào khớp với bộ lọc.',
+      'failed.showingCount': 'Đang hiển thị'
+    },
+    en: {
+      'search.filterAll': 'All',
+      'failed.searchPlaceholder': 'Filter by URL, error message, or folder...',
+      'failed.filterAllPlatforms': 'All platforms',
+      'failed.filterAllSources': 'All sources',
+      'failed.resetFilters': 'Clear filters',
+      'failed.noFilterMatch': 'No failed downloads match your filter.',
+      'failed.showingCount': 'Showing'
+    },
+    ru: {
+      'search.filterAll': 'Все',
+      'failed.searchPlaceholder': 'Поиск по URL, ошибке или папке...',
+      'failed.filterAllPlatforms': 'Все платформы',
+      'failed.filterAllSources': 'Все источники',
+      'failed.resetFilters': 'Сбросить',
+      'failed.noFilterMatch': 'Нет ошибок по выбранным фильтрам.',
+      'failed.showingCount': 'Показано'
+    }
+  };
+  for (const lang of SUPPORTED_LANGS) Object.assign(TRANSLATIONS[lang], SEARCH_FILTER_TEXT[lang]);
   const SPLIT_TEXT = {
     vi: {
       'video.splitEnabled': 'Chia mỗi video thành nhiều phần bằng nhau',

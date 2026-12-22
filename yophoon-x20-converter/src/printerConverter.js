@@ -715,34 +715,79 @@ export async function executePrintExport(scan, chosenItems, options = {}) {
 }
 
 /**
- * Parse `lpstat -p -d` output into a structured printer list.
+ * Parse `lpstat -p -d` (or `lpstat -l -p -d`) output into a structured printer list.
  */
-export function parseCupsPrintersOutput(stdout) {
+export function parseCupsPrintersOutput(stdout, acceptingStdout = '', devicesStdout = '') {
   const printers = [];
   const seen = new Set();
   let defaultPrinter = null;
+  let currentPrinter = null;
+
+  const acceptingMap = new Map();
+  for (const rawLine of String(acceptingStdout || '').split(/\r?\n/)) {
+    const m = rawLine.trim().match(/^(\S+)\s+(not\s+)?accepting requests/i);
+    if (m) acceptingMap.set(m[1], !m[2]);
+  }
+
+  const uriMap = new Map();
+  for (const rawLine of String(devicesStdout || '').split(/\r?\n/)) {
+    const m = rawLine.trim().match(/^device for\s+(\S+):\s*(.+)$/i);
+    if (m) uriMap.set(m[1], m[2].trim());
+  }
 
   for (const rawLine of String(stdout || '').split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line) continue;
-    const defMatch = line.match(/^system default destination:\s*(.+)$/i);
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+
+    const defMatch = trimmed.match(/^system default destination:\s*(.+)$/i);
     if (defMatch) {
       defaultPrinter = defMatch[1].trim();
+      currentPrinter = null;
       continue;
     }
-    const printerMatch = line.match(/^printer\s+(\S+)\s+(.*)$/i);
-    if (printerMatch) {
-      const name = printerMatch[1];
-      const rest = printerMatch[2] || '';
-      if (!seen.has(name)) {
-        seen.add(name);
-        printers.push({
-          name,
-          isDefault: false,
-          status: /disabled/i.test(rest) ? 'disabled' : /printing/i.test(rest) ? 'printing' : 'idle'
-        });
+
+    if (!/^\s/.test(rawLine)) {
+      const printerMatch = trimmed.match(/^printer\s+(\S+)\s+(.*)$/i);
+      if (printerMatch) {
+        const name = printerMatch[1];
+        const rest = printerMatch[2] || '';
+        const status = /disabled/i.test(rest)
+          ? 'disabled'
+          : /printing/i.test(rest)
+            ? 'printing'
+            : 'idle';
+        if (!seen.has(name)) {
+          seen.add(name);
+          currentPrinter = {
+            name,
+            isDefault: false,
+            status,
+            accepting: acceptingMap.has(name) ? acceptingMap.get(name) : status !== 'disabled',
+            deviceUri: uriMap.get(name) || '',
+            alerts: '',
+            connected: status !== 'disabled'
+          };
+          printers.push(currentPrinter);
+        }
+        continue;
       }
     }
+
+    if (currentPrinter) {
+      const alertsMatch = trimmed.match(/^Alerts:\s*(.+)$/i);
+      if (alertsMatch) {
+        currentPrinter.alerts = alertsMatch[1].trim();
+      }
+      const connMatch = trimmed.match(/^Connection:\s*(.+)$/i);
+      if (connMatch && /none|offline/i.test(connMatch[1])) {
+        currentPrinter.connected = false;
+      }
+    }
+  }
+
+  for (const p of printers) {
+    const offlineAlert = /offline|unreachable|disconnected|not[- ]connected|paused/i.test(p.alerts);
+    p.connected = p.status !== 'disabled' && p.accepting !== false && !offlineAlert;
   }
 
   if (defaultPrinter) {
@@ -750,8 +795,9 @@ export function parseCupsPrintersOutput(stdout) {
       if (p.name === defaultPrinter) p.isDefault = true;
     }
   } else if (printers.length > 0) {
-    printers[0].isDefault = true;
-    defaultPrinter = printers[0].name;
+    const preferred = printers.find((p) => p.connected) || printers[0];
+    preferred.isDefault = true;
+    defaultPrinter = preferred.name;
   }
 
   return { printers, defaultPrinter };
@@ -765,19 +811,35 @@ export async function listSystemPrinters() {
     try {
       const { stdout } = await execFileAsync(
         'powershell.exe',
-        ['-NoProfile', '-Command', 'Get-Printer | Select-Object Name,Default,PrinterStatus | ConvertTo-Json -Compress'],
+        [
+          '-NoProfile',
+          '-Command',
+          'Get-Printer | Select-Object Name,Default,PrinterStatus,WorkOffline,PortName | ConvertTo-Json -Compress'
+        ],
         { timeout: 10000, windowsHide: true }
       );
       const parsed = JSON.parse(stdout.trim() || '[]');
       const rows = Array.isArray(parsed) ? parsed : [parsed];
       const printers = rows
         .filter((r) => r && r.Name)
-        .map((r) => ({
-          name: String(r.Name),
-          isDefault: Boolean(r.Default),
-          status: String(r.PrinterStatus || 'Normal').toLowerCase()
-        }));
-      const def = printers.find((p) => p.isDefault)?.name || printers[0]?.name || null;
+        .map((r) => {
+          const status = String(r.PrinterStatus || 'Normal').toLowerCase();
+          const workOffline = Boolean(r.WorkOffline);
+          const connected = !workOffline && !/offline|error|notavailable|paused|stopped/i.test(status);
+          return {
+            name: String(r.Name),
+            isDefault: Boolean(r.Default),
+            status,
+            connected,
+            deviceUri: String(r.PortName || '')
+          };
+        });
+      const def =
+        printers.find((p) => p.isDefault && p.connected)?.name ||
+        printers.find((p) => p.connected)?.name ||
+        printers.find((p) => p.isDefault)?.name ||
+        printers[0]?.name ||
+        null;
       return { supported: true, printers, defaultPrinter: def };
     } catch (err) {
       return { supported: false, printers: [], defaultPrinter: null, error: err.message };
@@ -785,8 +847,12 @@ export async function listSystemPrinters() {
   }
 
   try {
-    const { stdout } = await execFileAsync('lpstat', ['-p', '-d'], { timeout: 5000 });
-    const parsed = parseCupsPrintersOutput(stdout);
+    const [lpRes, acceptRes, devRes] = await Promise.all([
+      execFileAsync('lpstat', ['-l', '-p', '-d'], { timeout: 5000 }),
+      execFileAsync('lpstat', ['-a'], { timeout: 5000 }).catch(() => ({ stdout: '' })),
+      execFileAsync('lpstat', ['-v'], { timeout: 5000 }).catch(() => ({ stdout: '' }))
+    ]);
+    const parsed = parseCupsPrintersOutput(lpRes.stdout, acceptRes.stdout, devRes.stdout);
     return { supported: true, ...parsed };
   } catch (err) {
     return { supported: false, printers: [], defaultPrinter: null, error: err.message };

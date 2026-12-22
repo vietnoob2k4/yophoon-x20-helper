@@ -256,6 +256,8 @@ const els = {
   socialDownloadBtn: document.getElementById('socialDownloadBtn'),
   socialConvertForX20: document.getElementById('socialConvertForX20'),
   socialMediaType: document.getElementById('socialMediaType'),
+  socialAudioFormatWrap: document.getElementById('socialAudioFormatWrap'),
+  socialAudioFormat: document.getElementById('socialAudioFormat'),
   socialMaxItems: document.getElementById('socialMaxItems'),
   socialCookieMode: document.getElementById('socialCookieMode'),
   socialCookieBrowserWrap: document.getElementById('socialCookieBrowserWrap'),
@@ -293,6 +295,18 @@ const els = {
   dupGroupsList: document.getElementById('dupGroupsList'),
 
   brandIcon: document.querySelector('.brand-icon'),
+  failedTabBtn: document.getElementById('failedTabBtn'),
+  failedTabPanel: document.getElementById('failedTabPanel'),
+  failedRefreshBtn: document.getElementById('failedRefreshBtn'),
+  failedClearBtn: document.getElementById('failedClearBtn'),
+  failedHistoryPathHint: document.getElementById('failedHistoryPathHint'),
+  failedSearchInput: document.getElementById('failedSearchInput'),
+  failedPlatformFilter: document.getElementById('failedPlatformFilter'),
+  failedSourceFilter: document.getElementById('failedSourceFilter'),
+  failedResetFiltersBtn: document.getElementById('failedResetFiltersBtn'),
+  failedFilterStatus: document.getElementById('failedFilterStatus'),
+  failedAlertBanner: document.getElementById('failedAlertBanner'),
+  failedListWrap: document.getElementById('failedListWrap'),
   vaultTabBtn: document.getElementById('vaultTabBtn'),
   vaultTabPanel: document.getElementById('vaultTabPanel'),
   vaultToolingBadge: document.getElementById('vaultToolingBadge'),
@@ -351,6 +365,8 @@ const els = {
   printerTabPanel: document.getElementById('printerTabPanel'),
   printerDeviceSelect: document.getElementById('printerDeviceSelect'),
   printerRefreshBtn: document.getElementById('printerRefreshBtn'),
+  printerConnectedOnly: document.getElementById('printerConnectedOnly'),
+  printerListStatus: document.getElementById('printerListStatus'),
   printerCopiesInput: document.getElementById('printerCopiesInput'),
   printerScanForm: document.getElementById('printerScanForm'),
   printerTargetInput: document.getElementById('printerTargetInput'),
@@ -434,7 +450,7 @@ function renderDevice() {
   document.getElementById('x20ImagePolicy').classList.toggle('hidden', k8 || isPrinter);
   document.querySelector('.app-tabs').classList.toggle('hidden', isPrinter);
   if (isPrinter) {
-    for (const key of ['videoTabPanel', 'mangaTabPanel', 'pdfTabPanel', 'comicTabPanel', 'socialTabPanel', 'duplicatesTabPanel', 'vaultTabPanel']) {
+    for (const key of ['videoTabPanel', 'mangaTabPanel', 'pdfTabPanel', 'comicTabPanel', 'socialTabPanel', 'duplicatesTabPanel', 'failedTabPanel', 'vaultTabPanel']) {
       els[key].classList.add('hidden');
     }
     els.printerTabPanel.classList.remove('hidden');
@@ -2447,6 +2463,7 @@ function renderSocialJobState(job) {
     });
     showSocialBanner('warn', t('social.jobFailedBanner', { failed: job.failedCount }));
   }
+  if (finished && typeof loadFailedDownloads === 'function') void loadFailedDownloads();
 
   els.socialJobItemsList.innerHTML = job.items
     .map((item) => {
@@ -2581,6 +2598,7 @@ async function startSocialDownload() {
         deviceId: state.deviceId,
         outputDir,
         mediaType: els.socialMediaType.value,
+        audioFormat: els.socialAudioFormat ? els.socialAudioFormat.value : 'mp3',
         convertForX20: els.socialConvertForX20.checked,
         telegramUseAccount: document.getElementById('telegramUseAccount').checked,
         maxItems: Number(els.socialMaxItems.value),
@@ -2913,6 +2931,7 @@ function renderVaultJobState(job) {
     });
     showVaultBanner('warn', t('social.jobFailedBanner', { failed: job.failedCount }));
   }
+  if (finished && typeof loadFailedDownloads === 'function') void loadFailedDownloads();
 
   els.vaultJobItemsList.innerHTML = job.items
     .map((item) => {
@@ -3303,7 +3322,11 @@ function switchAppTab(tabName) {
   els.comicTabPanel.classList.toggle('hidden', tabName !== 'comic');
   els.socialTabPanel.classList.toggle('hidden', tabName !== 'social');
   els.duplicatesTabPanel.classList.toggle('hidden', tabName !== 'duplicates');
+  els.failedTabPanel.classList.toggle('hidden', tabName !== 'failed');
   els.vaultTabPanel.classList.toggle('hidden', tabName !== 'vault');
+  if (tabName === 'failed' && typeof loadFailedDownloads === 'function') {
+    void loadFailedDownloads();
+  }
 }
 
 /* Event Bindings */
@@ -3555,6 +3578,9 @@ els.socialBrowseBtn.addEventListener('click', () => openFolderModal(els.socialOu
 els.socialCookieBrowseBtn.addEventListener('click', () =>
   openFolderModal(els.socialCookieFileInput, { extensions: ['.txt'] })
 );
+els.socialMediaType.addEventListener('change', () => {
+  els.socialAudioFormatWrap?.classList.toggle('hidden', els.socialMediaType.value !== 'audio');
+});
 els.socialCookieMode.addEventListener('change', () => {
   const mode = els.socialCookieMode.value;
   els.socialCookieBrowserWrap.classList.toggle('hidden', mode !== 'browser');
@@ -4070,27 +4096,56 @@ async function startPrinterExport() {
   }
 }
 
+function renderSystemPrintersSelect() {
+  if (!els.printerDeviceSelect) return;
+  const data = state.systemPrintersData || { printers: [], defaultPrinter: null };
+  const allPrinters = data.printers || [];
+  const connectedPrinters = allPrinters.filter((p) => p.connected !== false);
+  const onlyConnected = els.printerConnectedOnly ? els.printerConnectedOnly.checked : true;
+  const visible = onlyConnected ? connectedPrinters : allPrinters;
+  const previous = els.printerDeviceSelect.value;
+
+  if (els.printerListStatus) {
+    if (allPrinters.length === 0) {
+      els.printerListStatus.textContent = '';
+    } else {
+      els.printerListStatus.textContent = `${t('printer.connectedCountLabel')}: ${connectedPrinters.length} / ${allPrinters.length}`;
+    }
+  }
+
+  if (visible.length === 0) {
+    const emptyMsg = allPrinters.length > 0 && onlyConnected
+      ? t('printer.noConnectedPrinter')
+      : t('printer.noSystemPrinter');
+    els.printerDeviceSelect.replaceChildren(new Option(emptyMsg, ''));
+    return;
+  }
+
+  els.printerDeviceSelect.replaceChildren(
+    ...visible.map((p) => {
+      const dot = p.connected !== false ? '●' : '○';
+      const stateLabel = p.connected !== false ? t('printer.stateOnline') : t('printer.stateOffline');
+      return new Option(`${dot} ${p.name}${p.isDefault ? ' ★' : ''} (${stateLabel} · ${p.status})`, p.name);
+    })
+  );
+
+  if (previous && visible.some((p) => p.name === previous)) {
+    els.printerDeviceSelect.value = previous;
+  } else if (data.defaultPrinter && visible.some((p) => p.name === data.defaultPrinter)) {
+    els.printerDeviceSelect.value = data.defaultPrinter;
+  } else {
+    els.printerDeviceSelect.value = visible[0].name;
+  }
+}
+
 async function loadSystemPrinters() {
   if (!els.printerDeviceSelect) return;
-  const previous = els.printerDeviceSelect.value;
   try {
-    const data = await apiJson('/api/printer/printers');
-    const printers = data.printers || [];
-    if (printers.length === 0) {
-      els.printerDeviceSelect.replaceChildren(new Option(t('printer.noSystemPrinter'), ''));
-      return;
-    }
-    els.printerDeviceSelect.replaceChildren(
-      ...printers.map((p) => new Option(`${p.name}${p.isDefault ? ' ★' : ''} (${p.status})`, p.name))
-    );
-    if (previous && printers.some((p) => p.name === previous)) {
-      els.printerDeviceSelect.value = previous;
-    } else if (data.defaultPrinter) {
-      els.printerDeviceSelect.value = data.defaultPrinter;
-    }
+    state.systemPrintersData = await apiJson('/api/printer/printers');
   } catch {
-    els.printerDeviceSelect.replaceChildren(new Option(t('printer.noSystemPrinter'), ''));
+    state.systemPrintersData = { printers: [], defaultPrinter: null };
   }
+  renderSystemPrintersSelect();
 }
 
 async function runOsDirectPrint() {
@@ -4218,6 +4273,600 @@ els.printerExportBtn.addEventListener('click', startPrinterExport);
 els.printerDirectPrintBtn.addEventListener('click', runOsDirectPrint);
 els.printerBrowserPrintBtn?.addEventListener('click', runDirectPrint);
 els.printerRefreshBtn?.addEventListener('click', loadSystemPrinters);
+els.printerConnectedOnly?.addEventListener('change', renderSystemPrintersSelect);
+
+/* Feature Quick Search */
+function normalizeSearchText(str) {
+  return String(str || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const FEATURE_CATALOG = [
+  {
+    id: 'printer',
+    title: () => t('device.printerName'),
+    desc: () => 'In ảnh theo khổ giấy A4–A7, B0–B10, kích thước tùy ý & chọn máy in',
+    tag: () => t('search.tagDevice'),
+    keywords: 'may in printer a4 a5 a6 a7 b4 b5 b6 b7 b8 kho giay tuy chinh pdf canon',
+    run: () => {
+      if (state.deviceId !== 'printer') selectDevice('printer');
+      setTimeout(() => els.printerTargetInput?.focus(), 60);
+    }
+  },
+  {
+    id: 'video-x20',
+    title: () => 'Yophoon X20 — Chuyển đổi Video (MP4)',
+    desc: () => 'Quét thư mục và chuyển video sang MP4 H.264/AAC chuẩn Yophoon X20',
+    tag: () => t('search.tagDevice'),
+    keywords: 'yophoon x20 video mp4 h264 chuyen doi video',
+    run: () => {
+      if (state.deviceId !== 'x20') selectDevice('x20');
+      switchAppTab('video');
+      setTimeout(() => els.folderInput?.focus(), 60);
+    }
+  },
+  {
+    id: 'video-k8',
+    title: () => 'Benjie K8 — Video AMV / AVI (160×128)',
+    desc: () => 'Chuyển đổi video sang AMV / AVI tương thích máy nghe nhạc Benjie K8',
+    tag: () => t('search.tagDevice'),
+    keywords: 'benjie k8 amv avi 160x128 video',
+    run: () => {
+      if (state.deviceId !== 'k8') selectDevice('k8');
+      switchAppTab('video');
+      setTimeout(() => els.folderInput?.focus(), 60);
+    }
+  },
+  {
+    id: 'k8-split',
+    title: () => 'Chia nhỏ Video thành nhiều phần (Benjie K8)',
+    desc: () => 'Chia video dài thành 2–1000 phần bằng nhau dạng AMV / AVI',
+    tag: () => t('search.tagTool'),
+    keywords: 'chia video split k8 cat video nhieu phan amv avi',
+    run: () => {
+      if (state.deviceId !== 'k8') selectDevice('k8');
+      switchAppTab('video');
+      els.k8SplitEnabled.checked = true;
+      updateSplitOptions();
+      setTimeout(() => els.k8SplitOptions?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+    }
+  },
+  {
+    id: 'manga',
+    title: () => t('tabs.manga'),
+    desc: () => 'Đánh số trang ảnh Manga / truyện tranh (01..10000) & chuẩn hóa định dạng',
+    tag: () => t('search.tagTab'),
+    keywords: 'doi ten anh manga truyen tranh 01 02 danh so padding',
+    run: () => {
+      if (state.deviceId === 'printer') selectDevice('x20');
+      switchAppTab('manga');
+      setTimeout(() => els.mangaFolderInput?.focus(), 60);
+    }
+  },
+  {
+    id: 'pdf',
+    title: () => t('tabs.pdf'),
+    desc: () => 'Xuất các trang file PDF thành ảnh JPG / PNG đánh số theo thứ tự',
+    tag: () => t('search.tagTab'),
+    keywords: 'pdf sang anh jpg png xuat pdf',
+    run: () => {
+      if (state.deviceId === 'printer') selectDevice('x20');
+      switchAppTab('pdf');
+      setTimeout(() => els.pdfTargetInput?.focus(), 60);
+    }
+  },
+  {
+    id: 'comic',
+    title: () => t('tabs.comic'),
+    desc: () => 'Giải nén truyện CBZ / CBR, tách trang đôi và tối ưu kích thước ảnh',
+    tag: () => t('search.tagTab'),
+    keywords: 'cbz cbr comic truyen tranh giai nen tach trang doi',
+    run: () => {
+      if (state.deviceId === 'printer') selectDevice('x20');
+      switchAppTab('comic');
+      setTimeout(() => els.comicTargetInput?.focus(), 60);
+    }
+  },
+  {
+    id: 'youtube-video',
+    title: () => 'Tải hàng loạt YouTube (Video / Kênh / Playlist)',
+    desc: () => 'Tải video kênh YouTube, Shorts, playlist với lịch sử chống tải trùng',
+    tag: () => t('search.tagTab'),
+    keywords: 'youtube kenh channel playlist shorts tai video yt-dlp',
+    run: () => {
+      if (state.deviceId === 'printer') selectDevice('x20');
+      switchAppTab('social');
+      els.socialMediaType.value = 'video';
+      els.socialAudioFormatWrap?.classList.add('hidden');
+      setTimeout(() => els.socialUrlsInput?.focus(), 60);
+    }
+  },
+  {
+    id: 'youtube-audio',
+    title: () => 'Tải Âm thanh / Nhạc MP3 từ YouTube',
+    desc: () => 'Tách nhạc MP3, M4A, WAV, FLAC, OPUS chất lượng cao từ YouTube / TikTok',
+    tag: () => t('search.tagTool'),
+    keywords: 'am thanh nhac mp3 m4a wav flac opus audio youtube nhac',
+    run: () => {
+      if (state.deviceId === 'printer') selectDevice('x20');
+      switchAppTab('social');
+      els.socialMediaType.value = 'audio';
+      els.socialAudioFormatWrap?.classList.remove('hidden');
+      setTimeout(() => els.socialUrlsInput?.focus(), 60);
+    }
+  },
+  {
+    id: 'social',
+    title: () => t('tabs.social'),
+    desc: () => 'Tải ảnh/video hàng loạt từ Instagram, Facebook, X (Twitter), TikTok, Telegram',
+    tag: () => t('search.tagTab'),
+    keywords: 'instagram facebook x twitter tiktok telegram tai mang xa hoi social',
+    run: () => {
+      if (state.deviceId === 'printer') selectDevice('x20');
+      switchAppTab('social');
+      setTimeout(() => els.socialUrlsInput?.focus(), 60);
+    }
+  },
+  {
+    id: 'browser-cookies',
+    title: () => 'Cookies trình duyệt & Kiểm tra cookies',
+    desc: () => 'Chọn trình duyệt nguồn (Firefox / Chrome / Edge / Brave) và kiểm tra cookies',
+    tag: () => t('search.tagTool'),
+    keywords: 'cookie cookies trinh duyet chrome firefox edge brave dang nhap login',
+    run: () => {
+      if (state.deviceId === 'printer') selectDevice('x20');
+      switchAppTab('social');
+      els.socialCookieMode.value = 'browser';
+      els.socialCookieMode.dispatchEvent(new Event('change'));
+      setTimeout(() => els.socialCookieBrowserWrap?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+    }
+  },
+  {
+    id: 'telegram-login',
+    title: () => 'Đăng nhập Telegram (Kênh / Nhóm riêng tư)',
+    desc: () => 'Kết nối tài khoản Telegram MTProto để tải kênh/nhóm riêng tư',
+    tag: () => t('search.tagTool'),
+    keywords: 'telegram mtproto nhom rieng tu kenh private login dang nhap',
+    run: () => {
+      if (state.deviceId === 'printer') selectDevice('x20');
+      switchAppTab('social');
+      setTimeout(() => tg.LoginForm?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+    }
+  },
+  {
+    id: 'duplicates',
+    title: () => t('tabs.duplicates'),
+    desc: () => 'Tìm và xóa ảnh / video trùng lặp trong thư mục',
+    tag: () => t('search.tagTab'),
+    keywords: 'trung lap duplicate quet anh video trung xoa',
+    run: () => {
+      if (state.deviceId === 'printer') selectDevice('x20');
+      switchAppTab('duplicates');
+      setTimeout(() => els.dupFolderInput?.focus(), 60);
+    }
+  },
+  {
+    id: 'gdrive',
+    title: () => t('gdrive.openBtn'),
+    desc: () => 'Sao lưu hoặc đồng bộ thư mục lên Google Drive bằng rclone',
+    tag: () => t('search.tagTool'),
+    keywords: 'google drive gdrive dong bo rclone cloud backup',
+    run: () => {
+      document.getElementById('openGdriveModalBtn')?.click();
+    }
+  },
+  {
+    id: 'warp-proxy',
+    title: () => t('proxy.title'),
+    desc: () => 'Bật/tắt và kiểm tra Cloudflare WARP Local proxy cho lượt tải',
+    tag: () => t('search.tagTool'),
+    keywords: 'warp cloudflare proxy 40000 mang',
+    run: () => {
+      const card = document.querySelector('.proxy-card');
+      if (card) {
+        card.open = true;
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+  },
+  {
+    id: 'failed-downloads',
+    title: () => t('tabs.failed'),
+    desc: () => t('failed.subtitle'),
+    tag: () => t('search.tagTab'),
+    keywords: 'that bai loi retry cau hinh tai lai failed download',
+    run: () => {
+      if (state.deviceId === 'printer') selectDevice('x20');
+      switchAppTab('failed');
+    }
+  },
+  {
+    id: 'vault',
+    title: () => t('tabs.vault'),
+    desc: () => 'Tải toàn bộ trang: LeakGallery, Rule34, Pawchive, IMHentai, Vi-Hentai, NhatTruyenQQ',
+    tag: () => t('search.tagTab'),
+    keywords: 'vault leakgallery rule34 r34 pawchive imhentai vihentai vi-hentai nhattruyenqq',
+    hidden: () => !state.vaultUnlocked,
+    run: () => {
+      if (state.deviceId === 'printer') selectDevice('x20');
+      switchAppTab('vault');
+      setTimeout(() => els.vaultUrlsInput?.focus(), 60);
+    }
+  }
+];
+
+const featureSearchInput = document.getElementById('featureSearchInput');
+const featureSearchResults = document.getElementById('featureSearchResults');
+let featureSearchActiveIdx = 0;
+let featureSearchCurrentItems = [];
+let featureSearchCategory = 'all';
+
+function getFeatureCategory(item) {
+  const tagVal = item.tag();
+  if (tagVal === t('search.tagDevice')) return 'device';
+  if (tagVal === t('search.tagTool')) return 'tool';
+  return 'tab';
+}
+
+function closeFeatureSearch() {
+  if (!featureSearchResults || !featureSearchInput) return;
+  featureSearchResults.classList.add('hidden');
+  featureSearchInput.setAttribute('aria-expanded', 'false');
+}
+
+function executeFeatureSearchItem(item) {
+  if (!item) return;
+  closeFeatureSearch();
+  featureSearchInput.value = '';
+  item.run();
+}
+
+function renderFeatureSearchResults() {
+  if (!featureSearchInput || !featureSearchResults) return;
+  const query = normalizeSearchText(featureSearchInput.value);
+  const tokens = query ? query.split(' ').filter(Boolean) : [];
+
+  const available = FEATURE_CATALOG.filter((item) => !(item.hidden && item.hidden()));
+  const byCat = featureSearchCategory === 'all'
+    ? available
+    : available.filter((item) => getFeatureCategory(item) === featureSearchCategory);
+
+  const matches = tokens.length === 0
+    ? byCat
+    : byCat.filter((item) => {
+        const haystack = normalizeSearchText(`${item.title()} ${item.desc()} ${item.keywords}`);
+        return tokens.every((tok) => haystack.includes(tok));
+      });
+
+  featureSearchCurrentItems = matches;
+  if (featureSearchActiveIdx >= matches.length) featureSearchActiveIdx = 0;
+
+  const filterChips = [
+    ['all', t('search.filterAll')],
+    ['device', t('search.tagDevice')],
+    ['tab', t('search.tagTab')],
+    ['tool', t('search.tagTool')]
+  ].map(([cat, label]) => `
+    <button type="button" class="feature-filter-chip${featureSearchCategory === cat ? ' active' : ''}" data-search-cat="${cat}">${escapeHtml(label)}</button>
+  `).join('');
+
+  const listHtml = matches.length === 0
+    ? `<div class="feature-search-empty">${escapeHtml(t('search.empty'))}</div>`
+    : matches.map((item, idx) => `
+      <button type="button" class="feature-search-item${idx === featureSearchActiveIdx ? ' active' : ''}" data-search-idx="${idx}" role="option">
+        <span class="feature-search-item-main">
+          <span class="feature-search-item-title">${escapeHtml(item.title())}</span>
+          <span class="feature-search-item-desc">${escapeHtml(item.desc())}</span>
+        </span>
+        <span class="feature-search-item-tag">${escapeHtml(item.tag())}</span>
+      </button>
+    `).join('');
+
+  featureSearchResults.innerHTML = `<div class="feature-search-filters">${filterChips}</div>${listHtml}`;
+
+  featureSearchResults.querySelectorAll('.feature-filter-chip').forEach((chip) => {
+    chip.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      featureSearchCategory = chip.dataset.searchCat || 'all';
+      featureSearchActiveIdx = 0;
+      renderFeatureSearchResults();
+    });
+  });
+
+  featureSearchResults.querySelectorAll('.feature-search-item').forEach((btn) => {
+    btn.addEventListener('mousedown', (e) => {
+      // Trigger before blur closes the dropdown
+      e.preventDefault();
+      const idx = Number(btn.dataset.searchIdx);
+      executeFeatureSearchItem(featureSearchCurrentItems[idx]);
+    });
+  });
+
+  featureSearchResults.classList.remove('hidden');
+  featureSearchInput.setAttribute('aria-expanded', 'true');
+}
+
+featureSearchInput?.addEventListener('focus', () => {
+  featureSearchActiveIdx = 0;
+  renderFeatureSearchResults();
+});
+featureSearchInput?.addEventListener('click', () => {
+  renderFeatureSearchResults();
+});
+featureSearchInput?.addEventListener('input', () => {
+  featureSearchActiveIdx = 0;
+  renderFeatureSearchResults();
+});
+featureSearchInput?.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    if (featureSearchCurrentItems.length > 0) {
+      featureSearchActiveIdx = (featureSearchActiveIdx + 1) % featureSearchCurrentItems.length;
+      renderFeatureSearchResults();
+    }
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (featureSearchCurrentItems.length > 0) {
+      featureSearchActiveIdx = (featureSearchActiveIdx - 1 + featureSearchCurrentItems.length) % featureSearchCurrentItems.length;
+      renderFeatureSearchResults();
+    }
+  } else if (e.key === 'Enter') {
+    if (!featureSearchResults.classList.contains('hidden') && featureSearchCurrentItems.length > 0) {
+      e.preventDefault();
+      executeFeatureSearchItem(featureSearchCurrentItems[featureSearchActiveIdx] || featureSearchCurrentItems[0]);
+    }
+  } else if (e.key === 'Escape') {
+    closeFeatureSearch();
+    featureSearchInput.blur();
+  }
+});
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#featureSearchWrap')) {
+    closeFeatureSearch();
+  }
+});
+
+/* Failed Downloads Tab & Reconfigure Flow */
+let cachedFailedEntries = [];
+
+function updateFailedTabBadge(count) {
+  if (!els.failedTabBtn) return;
+  const base = t('tabs.failed');
+  els.failedTabBtn.textContent = count > 0 ? `${base} (${count})` : base;
+}
+
+function reconfigureFromFailedEntry(entry) {
+  if (!entry) return;
+  const cfg = entry.config || {};
+  const isVault = entry.sourceTab === 'vault';
+
+  if (cfg.deviceId && ['x20', 'k8'].includes(cfg.deviceId) && state.deviceId !== cfg.deviceId) {
+    selectDevice(cfg.deviceId);
+  } else if (state.deviceId === 'printer') {
+    selectDevice(cfg.deviceId === 'k8' ? 'k8' : 'x20');
+  }
+
+  const proxyCb = document.getElementById('downloadProxyEnabled');
+  const proxyUrlEl = document.getElementById('downloadProxyUrl');
+  if (proxyCb) proxyCb.checked = Boolean(cfg.proxyEnabled);
+  if (proxyUrlEl && cfg.proxyUrl) proxyUrlEl.value = cfg.proxyUrl;
+  const proxyStatusEl = document.getElementById('downloadProxyStatus');
+  if (proxyStatusEl) proxyStatusEl.textContent = t(cfg.proxyEnabled ? 'proxy.pending' : 'proxy.off');
+
+  if (isVault) {
+    state.vaultUnlocked = true;
+    els.vaultTabBtn.classList.remove('hidden');
+    switchAppTab('vault');
+
+    els.vaultUrlsInput.value = entry.url || '';
+    els.vaultOutputInput.value = cfg.outputDir || '';
+    els.vaultMediaType.value = cfg.mediaType || 'both';
+    els.vaultMaxItems.value = String(cfg.maxItems ?? 20);
+    els.vaultCookieMode.value = cfg.cookieMode || 'none';
+    els.vaultCookieMode.dispatchEvent(new Event('change'));
+    els.vaultCookieBrowser.value = cfg.cookieBrowser || 'chrome';
+    els.vaultCookieFileInput.value = cfg.cookieFile || '';
+    els.vaultCookiePasteInput.value = cfg.cookieText || '';
+    els.vaultConvertToJpg.checked = Boolean(cfg.convertToJpg);
+    const vaultSkipCb = document.getElementById('vaultSkipDuplicates');
+    if (vaultSkipCb) vaultSkipCb.checked = cfg.skipDuplicates !== false;
+
+    showVaultBanner('warn', t('failed.loadedBanner'));
+    setTimeout(() => {
+      els.vaultDownloadForm?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      els.vaultUrlsInput?.focus();
+    }, 60);
+    return;
+  }
+
+  switchAppTab('social');
+  els.socialUrlsInput.value = entry.url || '';
+  els.socialOutputInput.value = cfg.outputDir || '';
+  els.socialMediaType.value = cfg.mediaType || 'both';
+  els.socialAudioFormatWrap?.classList.toggle('hidden', els.socialMediaType.value !== 'audio');
+  if (els.socialAudioFormat && cfg.audioFormat) els.socialAudioFormat.value = cfg.audioFormat;
+  els.socialMaxItems.value = String(cfg.maxItems ?? 20);
+  els.socialCookieMode.value = cfg.cookieMode || 'none';
+  els.socialCookieMode.dispatchEvent(new Event('change'));
+  els.socialCookieBrowser.value = cfg.cookieBrowser || 'chrome';
+  els.socialCookieFileInput.value = cfg.cookieFile || '';
+  els.socialCookiePasteInput.value = cfg.cookieText || '';
+  els.socialConvertForX20.checked = Boolean(cfg.convertForX20);
+  const tgUseCb = document.getElementById('telegramUseAccount');
+  if (tgUseCb && !tgUseCb.disabled) tgUseCb.checked = Boolean(cfg.telegramUseAccount);
+  const socialSkipCb = document.getElementById('socialSkipDuplicates');
+  if (socialSkipCb) socialSkipCb.checked = cfg.skipDuplicates !== false;
+
+  showSocialBanner('warn', t('failed.loadedBanner'));
+  setTimeout(() => {
+    els.socialDownloadForm?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    els.socialUrlsInput?.focus();
+  }, 60);
+}
+
+function syncFailedPlatformOptions(entries) {
+  if (!els.failedPlatformFilter) return;
+  const prev = els.failedPlatformFilter.value || 'all';
+  const platforms = Array.from(new Set(entries.map((e) => e.platform).filter(Boolean))).sort();
+  els.failedPlatformFilter.replaceChildren(
+    new Option(t('failed.filterAllPlatforms'), 'all'),
+    ...platforms.map((p) => new Option(p.toUpperCase(), p))
+  );
+  els.failedPlatformFilter.value = platforms.includes(prev) ? prev : 'all';
+}
+
+function renderFailedDownloadsList(entries) {
+  cachedFailedEntries = entries || [];
+  updateFailedTabBadge(cachedFailedEntries.length);
+  syncFailedPlatformOptions(cachedFailedEntries);
+  if (!els.failedListWrap) return;
+
+  if (els.failedClearBtn) {
+    els.failedClearBtn.disabled = cachedFailedEntries.length === 0;
+  }
+
+  const query = normalizeSearchText(els.failedSearchInput?.value || '');
+  const tokens = query ? query.split(' ').filter(Boolean) : [];
+  const platformVal = els.failedPlatformFilter?.value || 'all';
+  const sourceVal = els.failedSourceFilter?.value || 'all';
+  const filtersActive = tokens.length > 0 || platformVal !== 'all' || sourceVal !== 'all';
+
+  els.failedResetFiltersBtn?.classList.toggle('hidden', !filtersActive);
+
+  const filtered = cachedFailedEntries.filter((entry) => {
+    if (platformVal !== 'all' && entry.platform !== platformVal) return false;
+    if (sourceVal !== 'all' && entry.sourceTab !== sourceVal) return false;
+    if (tokens.length > 0) {
+      const cfg = entry.config || {};
+      const hay = normalizeSearchText(`${entry.url} ${entry.error} ${entry.platform} ${cfg.outputDir || ''}`);
+      if (!tokens.every((tok) => hay.includes(tok))) return false;
+    }
+    return true;
+  });
+
+  if (els.failedFilterStatus) {
+    els.failedFilterStatus.textContent = cachedFailedEntries.length > 0
+      ? `${t('failed.showingCount')}: ${filtered.length} / ${cachedFailedEntries.length}`
+      : '';
+  }
+
+  if (cachedFailedEntries.length === 0) {
+    els.failedListWrap.innerHTML = `<div class="hint-text">${escapeHtml(t('failed.empty'))}</div>`;
+    return;
+  }
+
+  if (filtered.length === 0) {
+    els.failedListWrap.innerHTML = `<div class="hint-text">${escapeHtml(t('failed.noFilterMatch'))}</div>`;
+    return;
+  }
+
+  els.failedListWrap.innerHTML = filtered.map((entry) => {
+    const cfg = entry.config || {};
+    const when = entry.failedAt ? new Date(entry.failedAt).toLocaleString() : '';
+    const cookieSummary = cfg.cookieMode === 'browser'
+      ? `cookies: ${cfg.cookieBrowser || 'chrome'}`
+      : cfg.cookieMode === 'file'
+        ? 'cookies: file'
+        : cfg.cookieMode === 'paste'
+          ? 'cookies: paste'
+          : 'cookies: none';
+    const metaParts = [
+      entry.platform ? entry.platform.toUpperCase() : 'WEB',
+      entry.sourceTab === 'vault' ? 'Vault' : 'Social',
+      `${cfg.mediaType || 'both'}${cfg.mediaType === 'audio' ? ` (${cfg.audioFormat || 'mp3'})` : ''}`,
+      cookieSummary,
+      cfg.proxyEnabled ? 'WARP: ON' : 'WARP: OFF',
+      cfg.outputDir ? `→ ${cfg.outputDir}` : '',
+      when
+    ].filter(Boolean);
+
+    return `
+      <div class="failed-card" data-failed-id="${escapeHtml(entry.id)}">
+        <div class="failed-card-top">
+          <div style="min-width:0;flex:1">
+            <div class="failed-card-url mono-text">${escapeHtml(entry.url)}</div>
+            <div class="failed-card-meta">${metaParts.map((m) => `<span>${escapeHtml(m)}</span>`).join(' · ')}</div>
+          </div>
+          <div class="failed-card-actions">
+            <button type="button" class="btn btn-primary btn-sm failed-reconfig-btn" data-id="${escapeHtml(entry.id)}">${escapeHtml(t('failed.reconfigureBtn'))}</button>
+            <button type="button" class="btn btn-secondary btn-sm failed-delete-btn" data-id="${escapeHtml(entry.id)}">${escapeHtml(t('failed.deleteBtn'))}</button>
+          </div>
+        </div>
+        <div class="failed-card-error">${escapeHtml(entry.error)}</div>
+      </div>
+    `;
+  }).join('');
+
+  els.failedListWrap.querySelectorAll('.failed-reconfig-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const item = cachedFailedEntries.find((e) => e.id === btn.dataset.id);
+      reconfigureFromFailedEntry(item);
+    });
+  });
+
+  els.failedListWrap.querySelectorAll('.failed-delete-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        const res = await apiJson('/api/social/failed/delete', {
+          method: 'POST',
+          body: JSON.stringify({ id: btn.dataset.id })
+        });
+        renderFailedDownloadsList(res.entries || []);
+      } catch (err) {
+        if (els.failedAlertBanner) {
+          els.failedAlertBanner.className = 'alert-banner err';
+          els.failedAlertBanner.textContent = err.message;
+          els.failedAlertBanner.classList.remove('hidden');
+        }
+      }
+    });
+  });
+}
+
+async function loadFailedDownloads() {
+  try {
+    const res = await apiJson('/api/social/failed');
+    if (els.failedHistoryPathHint && res.failedFile) {
+      els.failedHistoryPathHint.textContent = `${t('failed.fileLabel')} ${res.failedFile}`;
+    }
+    renderFailedDownloadsList(res.entries || []);
+  } catch {
+    // Ignore transient errors on initial load
+  }
+}
+
+els.failedRefreshBtn?.addEventListener('click', () => void loadFailedDownloads());
+els.failedSearchInput?.addEventListener('input', () => renderFailedDownloadsList(cachedFailedEntries));
+els.failedPlatformFilter?.addEventListener('change', () => renderFailedDownloadsList(cachedFailedEntries));
+els.failedSourceFilter?.addEventListener('change', () => renderFailedDownloadsList(cachedFailedEntries));
+els.failedResetFiltersBtn?.addEventListener('click', () => {
+  if (els.failedSearchInput) els.failedSearchInput.value = '';
+  if (els.failedPlatformFilter) els.failedPlatformFilter.value = 'all';
+  if (els.failedSourceFilter) els.failedSourceFilter.value = 'all';
+  renderFailedDownloadsList(cachedFailedEntries);
+});
+els.failedClearBtn?.addEventListener('click', async () => {
+  try {
+    const res = await apiJson('/api/social/failed/delete', {
+      method: 'POST',
+      body: JSON.stringify({ all: true })
+    });
+    renderFailedDownloadsList(res.entries || []);
+  } catch (err) {
+    if (els.failedAlertBanner) {
+      els.failedAlertBanner.className = 'alert-banner err';
+      els.failedAlertBanner.textContent = err.message;
+      els.failedAlertBanner.classList.remove('hidden');
+    }
+  }
+});
+window.addEventListener('x20-lang-changed', () => renderFailedDownloadsList(cachedFailedEntries));
+void loadFailedDownloads();
 els.printerCancelJobBtn.addEventListener('click', async () => {
   if (!state.activePrinterJobId) return;
   try {

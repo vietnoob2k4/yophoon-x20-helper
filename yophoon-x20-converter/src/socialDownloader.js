@@ -133,8 +133,11 @@ export async function extractBrowserCookiesToFile(browserName, options = {}) {
 export const SOCIAL_MEDIA_TYPES = {
   BOTH: 'both',
   IMAGE: 'image',
-  VIDEO: 'video'
+  VIDEO: 'video',
+  AUDIO: 'audio'
 };
+
+const ALLOWED_AUDIO_FORMATS = new Set(['mp3', 'm4a', 'wav', 'flac', 'opus', 'aac']);
 
 /**
  * Detect supported social platform from a URL.
@@ -327,15 +330,27 @@ function appendStaticCookieArgs(args, options, toolName) {
 export function buildYtDlpArgs(url, options = {}) {
   const outputDir = path.resolve(cleanPathInput(options.outputDir || '.'));
   const maxItems = Math.max(0, Number(options.maxItems) || 0);
+  const mediaType = options.mediaType || SOCIAL_MEDIA_TYPES.BOTH;
+  const isAudioOnly = mediaType === SOCIAL_MEDIA_TYPES.AUDIO;
+  const audioFormat = ALLOWED_AUDIO_FORMATS.has(String(options.audioFormat || '').toLowerCase())
+    ? String(options.audioFormat).toLowerCase()
+    : 'mp3';
+
   const args = [
     '--no-warnings',
     '--newline',
     '--ignore-errors',
     '-f',
-    'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best',
+    isAudioOnly
+      ? 'bestaudio/best'
+      : 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best',
     '-o',
     path.join(outputDir, '%(uploader|unknown)s', '%(upload_date|00000000)s_%(id)s.%(ext)s')
   ];
+
+  if (isAudioOnly) {
+    args.push('-x', '--audio-format', audioFormat, '--audio-quality', '0');
+  }
 
   if (detectSocialPlatform(url) === 'facebook') {
     for (const [letters, replacement] of Object.entries(FACEBOOK_NAME_REPLACEMENTS)) {
@@ -551,7 +566,11 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
         ...effectiveOptions,
         ...(skipDuplicates ? { downloadArchiveFile: historyPaths.galleryDlArchive } : {})
       });
-    } else if (item.platform === 'youtube' || mediaType === SOCIAL_MEDIA_TYPES.VIDEO) {
+    } else if (
+      item.platform === 'youtube' ||
+      mediaType === SOCIAL_MEDIA_TYPES.VIDEO ||
+      mediaType === SOCIAL_MEDIA_TYPES.AUDIO
+    ) {
       if (!tooling.ytDlp.available) {
         if (tempCookieFile) await fs.unlink(tempCookieFile).catch(() => {});
         throw new Error('Chưa cài đặt yt-dlp. Vui lòng cài yt-dlp (hoặc chạy lại ./start.sh).');
@@ -682,10 +701,23 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
               trackHistoryFile(p);
               downloadedCount += 1;
             }
-            if (!options.convertForX20 && (line.includes('[download] Destination:') || line.includes('has already been downloaded'))) {
-              const destMatch = line.match(/\[download\] Destination:\s*(.+)$/);
-              if (destMatch) trackHistoryFile(destMatch[1]);
-              downloadedCount += 1;
+            if (!options.convertForX20) {
+              if (mediaType === SOCIAL_MEDIA_TYPES.AUDIO) {
+                const audioDestMatch = line.match(/\[ExtractAudio\]\s+Destination:\s*(.+)$/);
+                if (audioDestMatch) {
+                  trackHistoryFile(audioDestMatch[1]);
+                  downloadedCount += 1;
+                } else if (
+                  line.includes('[ExtractAudio] Not converting audio') ||
+                  line.includes('has already been downloaded')
+                ) {
+                  downloadedCount += 1;
+                }
+              } else if (line.includes('[download] Destination:') || line.includes('has already been downloaded')) {
+                const destMatch = line.match(/\[download\] Destination:\s*(.+)$/);
+                if (destMatch) trackHistoryFile(destMatch[1]);
+                downloadedCount += 1;
+              }
             }
           }
           if (onProgress) {
