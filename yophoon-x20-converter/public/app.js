@@ -8,6 +8,7 @@ const state = {
   lastPdfJob: null,
   lastComicJob: null,
   lastSocialJob: null,
+  lastPrinterJob: null,
   activeAppTab: 'video',
   scanResult: null,
   activeFilter: 'all',
@@ -43,6 +44,13 @@ const state = {
 
   activeSocialJobId: null,
   activeSocialOutputFolder: null,
+
+  printerScanResult: null,
+  selectedPrinterPaths: new Set(),
+  activePrinterJobId: null,
+  activePrinterOutputFolder: null,
+  printerEventSource: null,
+  printerPollTimer: null,
   socialEventSource: null,
   socialPollTimer: null,
 
@@ -338,11 +346,52 @@ const els = {
   browseUpBtn: document.getElementById('browseUpBtn'),
   currentBrowsePath: document.getElementById('currentBrowsePath'),
   folderEntriesList: document.getElementById('folderEntriesList'),
-  chooseCurrentFolderBtn: document.getElementById('chooseCurrentFolderBtn')
+  chooseCurrentFolderBtn: document.getElementById('chooseCurrentFolderBtn'),
+
+  printerTabPanel: document.getElementById('printerTabPanel'),
+  printerDeviceSelect: document.getElementById('printerDeviceSelect'),
+  printerRefreshBtn: document.getElementById('printerRefreshBtn'),
+  printerCopiesInput: document.getElementById('printerCopiesInput'),
+  printerScanForm: document.getElementById('printerScanForm'),
+  printerTargetInput: document.getElementById('printerTargetInput'),
+  printerBrowseBtn: document.getElementById('printerBrowseBtn'),
+  printerScanBtn: document.getElementById('printerScanBtn'),
+  printerPaperSizeSelect: document.getElementById('printerPaperSizeSelect'),
+  printerOrientationSelect: document.getElementById('printerOrientationSelect'),
+  printerCustomSizeRow: document.getElementById('printerCustomSizeRow'),
+  printerCustomWidthMm: document.getElementById('printerCustomWidthMm'),
+  printerCustomHeightMm: document.getElementById('printerCustomHeightMm'),
+  printerFitModeSelect: document.getElementById('printerFitModeSelect'),
+  printerMarginMm: document.getElementById('printerMarginMm'),
+  printerDpiSelect: document.getElementById('printerDpiSelect'),
+  printerOutputFormatSelect: document.getElementById('printerOutputFormatSelect'),
+  printerOutputModeSelect: document.getElementById('printerOutputModeSelect'),
+  printerCustomOutputWrap: document.getElementById('printerCustomOutputWrap'),
+  printerCustomOutputDir: document.getElementById('printerCustomOutputDir'),
+  printerCustomOutputBrowseBtn: document.getElementById('printerCustomOutputBrowseBtn'),
+  printerIncludeSubfolders: document.getElementById('printerIncludeSubfolders'),
+  printerNormalizeNames: document.getElementById('printerNormalizeNames'),
+  printerAlertBanner: document.getElementById('printerAlertBanner'),
+  printerResultsSection: document.getElementById('printerResultsSection'),
+  printerSummaryStats: document.getElementById('printerSummaryStats'),
+  printerSelectAllBtn: document.getElementById('printerSelectAllBtn'),
+  printerClearSelBtn: document.getElementById('printerClearSelBtn'),
+  printerDirectPrintBtn: document.getElementById('printerDirectPrintBtn'),
+  printerBrowserPrintBtn: document.getElementById('printerBrowserPrintBtn'),
+  printerExportBtn: document.getElementById('printerExportBtn'),
+  printerMasterCheckbox: document.getElementById('printerMasterCheckbox'),
+  printerTableBody: document.getElementById('printerTableBody'),
+  printerProgressCard: document.getElementById('printerProgressCard'),
+  printerOpenFolderBtn: document.getElementById('printerOpenFolderBtn'),
+  printerCancelJobBtn: document.getElementById('printerCancelJobBtn'),
+  printerOverallProgressBar: document.getElementById('printerOverallProgressBar'),
+  printerOverallProgressLabel: document.getElementById('printerOverallProgressLabel'),
+  printerJobItemsList: document.getElementById('printerJobItemsList'),
+  printSheetContainer: document.getElementById('printSheetContainer')
 };
 
 function deviceIsBusy() {
-  return state.pendingOperations > 0 || [state.lastJob, state.lastPdfJob, state.lastComicJob]
+  return state.pendingOperations > 0 || [state.lastJob, state.lastPdfJob, state.lastComicJob, state.lastPrinterJob]
     .some((job) => job && ['running', 'cancelling'].includes(job.status));
 }
 
@@ -354,13 +403,14 @@ function updateDeviceLock() {
 
 function renderDevice() {
   const k8 = state.deviceId === 'k8';
+  const isPrinter = state.deviceId === 'printer';
   window.i18n.setDevice(state.deviceId);
   window.i18n.setVideoFormat(els.k8FormatSelect.value);
   els.k8FormatOptions.classList.toggle('hidden', !k8);
   applyDomTranslations();
   document.getElementById('downloadProxyStatus').textContent = t(document.getElementById('downloadProxyEnabled').checked ? 'proxy.pending' : 'proxy.off');
-  document.getElementById('appHeading').textContent = `${k8 ? 'Benjie K8' : 'Yophoon X20'} Toolkit`;
-  document.querySelector('.brand-icon').textContent = k8 ? 'K8' : 'X20';
+  document.getElementById('appHeading').textContent = isPrinter ? t('printer.toolkitTitle') : `${k8 ? 'Benjie K8' : 'Yophoon X20'} Toolkit`;
+  document.querySelector('.brand-icon').textContent = isPrinter ? 'PRT' : (k8 ? 'K8' : 'X20');
   document.querySelectorAll('[data-device]').forEach((button) => {
     const active = button.dataset.device === state.deviceId;
     button.classList.toggle('active', active);
@@ -381,7 +431,18 @@ function renderDevice() {
   els.comicOptimizeMode.replaceChildren(...presets.map(([id, key]) => new Option(t(key), id)));
   if (presets.some(([id]) => id === selectedOptimize)) els.comicOptimizeMode.value = selectedOptimize;
   document.getElementById('deviceNotice').classList.toggle('hidden', !k8);
-  document.getElementById('x20ImagePolicy').classList.toggle('hidden', k8);
+  document.getElementById('x20ImagePolicy').classList.toggle('hidden', k8 || isPrinter);
+  document.querySelector('.app-tabs').classList.toggle('hidden', isPrinter);
+  if (isPrinter) {
+    for (const key of ['videoTabPanel', 'mangaTabPanel', 'pdfTabPanel', 'comicTabPanel', 'socialTabPanel', 'duplicatesTabPanel', 'vaultTabPanel']) {
+      els[key].classList.add('hidden');
+    }
+    els.printerTabPanel.classList.remove('hidden');
+    if (typeof loadSystemPrinters === 'function') void loadSystemPrinters();
+  } else {
+    els.printerTabPanel.classList.add('hidden');
+    switchAppTab(state.activeAppTab);
+  }
   updateSplitOptions();
   renderHealthBadge();
   updateDeviceLock();
@@ -410,14 +471,14 @@ function invalidateVideoScan() {
 }
 
 function selectDevice(deviceId) {
-  if (!['x20', 'k8'].includes(deviceId) || deviceId === state.deviceId || deviceIsBusy()) return;
+  if (!['x20', 'k8', 'printer'].includes(deviceId) || deviceId === state.deviceId || deviceIsBusy()) return;
   state.deviceId = deviceId;
   try { localStorage.setItem('player-toolkit-device', deviceId); } catch { /* Storage can be disabled. */ }
   // Invalidate old scans and confirmations so results cannot target the other player.
-  for (const key of ['scanResult', 'mangaScanResult', 'pdfScanResult', 'comicScanResult', 'lastJob', 'lastPdfJob', 'lastComicJob']) state[key] = null;
-  for (const key of ['selectedPaths', 'selectedMangaFolders', 'selectedMangaSubfolders', 'expandedMangaFolders', 'selectedPdfPaths', 'selectedComicPaths']) state[key].clear();
-  for (const key of ['activeJobId', 'activePdfJobId', 'activeComicJobId', 'activeJobOutputFolder', 'activePdfOutputFolder', 'activeComicOutputFolder']) state[key] = null;
-  for (const key of ['resultsSection', 'mangaResultsSection', 'pdfResultsSection', 'comicResultsSection', 'progressCard', 'pdfProgressCard', 'comicProgressCard', 'alertBanner', 'mangaAlertBanner', 'pdfAlertBanner', 'comicAlertBanner', 'confirmModal', 'mangaConfirmModal', 'pdfConfirmModal', 'comicConfirmModal', 'folderModal']) els[key].classList.add('hidden');
+  for (const key of ['scanResult', 'mangaScanResult', 'pdfScanResult', 'comicScanResult', 'printerScanResult', 'lastJob', 'lastPdfJob', 'lastComicJob', 'lastPrinterJob']) state[key] = null;
+  for (const key of ['selectedPaths', 'selectedMangaFolders', 'selectedMangaSubfolders', 'expandedMangaFolders', 'selectedPdfPaths', 'selectedComicPaths', 'selectedPrinterPaths']) state[key].clear();
+  for (const key of ['activeJobId', 'activePdfJobId', 'activeComicJobId', 'activePrinterJobId', 'activeJobOutputFolder', 'activePdfOutputFolder', 'activeComicOutputFolder', 'activePrinterOutputFolder']) state[key] = null;
+  for (const key of ['resultsSection', 'mangaResultsSection', 'pdfResultsSection', 'comicResultsSection', 'printerResultsSection', 'progressCard', 'pdfProgressCard', 'comicProgressCard', 'printerProgressCard', 'alertBanner', 'mangaAlertBanner', 'pdfAlertBanner', 'comicAlertBanner', 'printerAlertBanner', 'confirmModal', 'mangaConfirmModal', 'pdfConfirmModal', 'comicConfirmModal', 'folderModal']) els[key].classList.add('hidden');
   renderDevice();
 }
 
@@ -541,6 +602,10 @@ async function loadHealth() {
   try {
     const data = await apiJson('/api/health');
     state.healthData = data;
+    const histHint = document.getElementById('socialHistoryFileHint');
+    if (histHint && data.downloadHistoryFile) {
+      histHint.textContent = `${t('social.historyFileLabel')} ${data.downloadHistoryFile}`;
+    }
     renderHealthBadge();
     if (!data.tooling?.ready) {
       showBanner('err', t('health.missingBanner'));
@@ -2522,7 +2587,8 @@ async function startSocialDownload() {
         cookieMode: els.socialCookieMode.value,
         cookieBrowser: els.socialCookieBrowser.value,
         cookieFile: els.socialCookieFileInput.value.trim(),
-        cookieText: els.socialCookiePasteInput.value.trim()
+        cookieText: els.socialCookiePasteInput.value.trim(),
+        skipDuplicates: document.getElementById('socialSkipDuplicates')?.checked !== false
       })
     });
 
@@ -2985,7 +3051,8 @@ async function startVaultDownload() {
         cookieMode: els.vaultCookieMode.value,
         cookieBrowser: els.vaultCookieBrowser.value,
         cookieFile: els.vaultCookieFileInput.value.trim(),
-        cookieText: els.vaultCookiePasteInput.value.trim()
+        cookieText: els.vaultCookiePasteInput.value.trim(),
+        skipDuplicates: document.getElementById('vaultSkipDuplicates')?.checked !== false
       })
     });
 
@@ -3668,7 +3735,8 @@ document.querySelectorAll('[data-device]').forEach((button) => {
   button.addEventListener('click', () => selectDevice(button.dataset.device));
 });
 try {
-  if (localStorage.getItem('player-toolkit-device') === 'k8') state.deviceId = 'k8';
+  const savedDevice = localStorage.getItem('player-toolkit-device');
+  if (['x20', 'k8', 'printer'].includes(savedDevice)) state.deviceId = savedDevice;
 } catch { /* Storage can be disabled. */ }
 renderDevice();
 loadHealth();
@@ -3759,3 +3827,449 @@ tg.ChatSelect.addEventListener('change', () => {
 });
 window.addEventListener('x20-lang-changed', () => renderTelegramAccount(telegramState));
 void refreshTelegramAccount();
+
+/* Printer / Paper Sizing Logic */
+const PRINTER_IMAGE_EXTS = ['.jpg', '.jpeg', '.jpe', '.png', '.bmp', '.gif', '.webp', '.tif', '.tiff', '.avif', '.heic', '.heif', '.jp2', '.svg'];
+
+function showPrinterBanner(kind, message) {
+  els.printerAlertBanner.className = `alert-banner ${kind}`;
+  els.printerAlertBanner.innerHTML = `<div>${escapeHtml(message)}</div>`;
+  els.printerAlertBanner.classList.remove('hidden');
+}
+
+function hidePrinterBanner() {
+  els.printerAlertBanner.classList.add('hidden');
+}
+
+function updatePrinterFormVisibility() {
+  const isCustomPaper = els.printerPaperSizeSelect.value === 'custom';
+  els.printerCustomSizeRow.classList.toggle('hidden', !isCustomPaper);
+  const isCustomOut = els.printerOutputModeSelect.value === 'custom';
+  els.printerCustomOutputWrap.classList.toggle('hidden', !isCustomOut);
+}
+
+function getPrinterConfig() {
+  return {
+    targetPath: els.printerTargetInput.value.trim(),
+    includeSubfolders: els.printerIncludeSubfolders.checked,
+    paperSize: els.printerPaperSizeSelect.value,
+    customWidthMm: Number(els.printerCustomWidthMm.value),
+    customHeightMm: Number(els.printerCustomHeightMm.value),
+    orientation: els.printerOrientationSelect.value,
+    fitMode: els.printerFitModeSelect.value,
+    marginMm: Number(els.printerMarginMm.value) || 0,
+    dpi: Number(els.printerDpiSelect.value) || 300,
+    outputFormat: els.printerOutputFormatSelect.value,
+    outputMode: els.printerOutputModeSelect.value,
+    customOutputDir: els.printerCustomOutputDir.value.trim(),
+    normalizeNames: els.printerNormalizeNames.checked
+  };
+}
+
+function updatePrinterSelectionUI() {
+  if (!state.printerScanResult) return;
+  const readyItems = state.printerScanResult.items.filter((i) => i.status === 'ready');
+  const selectedCount = readyItems.filter((i) => state.selectedPrinterPaths.has(i.filePath)).length;
+  els.printerMasterCheckbox.checked = readyItems.length > 0 && selectedCount === readyItems.length;
+  els.printerMasterCheckbox.indeterminate = selectedCount > 0 && selectedCount < readyItems.length;
+  els.printerExportBtn.disabled = selectedCount === 0;
+  els.printerDirectPrintBtn.disabled = selectedCount === 0;
+}
+
+function renderPrinterResults(scan) {
+  els.printerResultsSection.classList.remove('hidden');
+  const modeLabel = scan.inputType === 'file' ? t('printer.inputSingleFile') : t('printer.inputFolder');
+  const paperLabel = scan.paperSize === 'custom'
+    ? `${scan.basePaperWidthMm}×${scan.basePaperHeightMm} mm`
+    : `${scan.paperSize} (${scan.basePaperWidthMm}×${scan.basePaperHeightMm} mm)`;
+  els.printerSummaryStats.textContent = `${modeLabel} · ${scan.readyFiles}/${scan.totalFiles} ${t('printer.readyCount')} · ${paperLabel} · ${scan.dpi} DPI`;
+
+  if (scan.items.length === 0) {
+    els.printerTableBody.innerHTML = `<tr><td colspan="5" class="hint-text">${escapeHtml(t('printer.noImages'))}</td></tr>`;
+    updatePrinterSelectionUI();
+    return;
+  }
+
+  els.printerTableBody.innerHTML = scan.items.map((item) => {
+    const ready = item.status === 'ready';
+    const checked = ready && state.selectedPrinterPaths.has(item.filePath);
+    const srcText = ready ? `${item.sourceWidth}×${item.sourceHeight} px` : '-';
+    const dstText = ready
+      ? `${item.paperId === 'custom' ? t('printer.customShort') : item.paperId} (${item.paperWidthMm}×${item.paperHeightMm} mm) → ${item.targetWidthPx}×${item.targetHeightPx} px`
+      : '-';
+    const badge = ready
+      ? `<span class="status-pill status-ok">${escapeHtml(t('printer.statusReady'))}</span>`
+      : `<span class="status-pill status-err">${escapeHtml(item.error || t('common.error'))}</span>`;
+    return `
+      <tr>
+        <td><input type="checkbox" class="printer-row-cb" data-path="${escapeHtml(item.filePath)}" ${checked ? 'checked' : ''} ${ready ? '' : 'disabled'} /></td>
+        <td><div class="mono-text">${escapeHtml(item.relativePath)}</div></td>
+        <td class="mono-text">${escapeHtml(srcText)}</td>
+        <td class="mono-text">${escapeHtml(dstText)}</td>
+        <td>${badge}</td>
+      </tr>
+    `;
+  }).join('');
+
+  els.printerTableBody.querySelectorAll('.printer-row-cb').forEach((cb) => {
+    cb.addEventListener('change', () => {
+      if (cb.checked) state.selectedPrinterPaths.add(cb.dataset.path);
+      else state.selectedPrinterPaths.delete(cb.dataset.path);
+      updatePrinterSelectionUI();
+    });
+  });
+
+  updatePrinterSelectionUI();
+}
+
+async function runPrinterScan() {
+  const cfg = getPrinterConfig();
+  if (!cfg.targetPath) {
+    showPrinterBanner('warn', t('printer.errNoPath'));
+    return;
+  }
+  hidePrinterBanner();
+  els.printerScanBtn.disabled = true;
+  els.printerScanBtn.textContent = t('common.scanning');
+  state.pendingOperations += 1;
+  updateDeviceLock();
+  try {
+    const scan = await apiJson('/api/printer/scan', {
+      method: 'POST',
+      body: JSON.stringify(cfg)
+    });
+    state.printerScanResult = scan;
+    state.selectedPrinterPaths.clear();
+    for (const item of scan.items) {
+      if (item.status === 'ready') state.selectedPrinterPaths.add(item.filePath);
+    }
+    renderPrinterResults(scan);
+    if (scan.errorFiles > 0) {
+      showPrinterBanner('warn', `${scan.readyFiles} ${t('printer.readyCount')}, ${scan.errorFiles} ${t('printer.errorCount')}`);
+    }
+  } catch (err) {
+    showPrinterBanner('err', err.message);
+  } finally {
+    state.pendingOperations = Math.max(0, state.pendingOperations - 1);
+    updateDeviceLock();
+    els.printerScanBtn.disabled = false;
+    els.printerScanBtn.textContent = t('printer.scanBtn');
+  }
+}
+
+function stopPrinterSubscription() {
+  if (state.printerEventSource) {
+    state.printerEventSource.close();
+    state.printerEventSource = null;
+  }
+  if (state.printerPollTimer) {
+    clearInterval(state.printerPollTimer);
+    state.printerPollTimer = null;
+  }
+}
+
+function renderPrinterJobState(job) {
+  state.lastPrinterJob = job;
+  updateDeviceLock();
+  els.printerProgressCard.classList.remove('hidden');
+  els.printerOverallProgressBar.style.width = `${job.overallPercent || 0}%`;
+  els.printerOverallProgressLabel.textContent = `${job.overallPercent || 0}%`;
+
+  const finished = ['completed', 'failed', 'cancelled'].includes(job.status);
+  els.printerCancelJobBtn.disabled = finished || job.status === 'cancelling';
+  if (job.outputRoot && finished && job.completedCount > 0) {
+    state.activePrinterOutputFolder = job.outputRoot;
+    els.printerOpenFolderBtn.classList.remove('hidden');
+  } else {
+    els.printerOpenFolderBtn.classList.add('hidden');
+  }
+
+  els.printerJobItemsList.innerHTML = job.items.map((item) => {
+    const statusMap = {
+      pending: ['status-neutral', t('job.status.pending')],
+      running: ['status-warn', t('job.status.running')],
+      done: ['status-ok', t('job.status.done')],
+      failed: ['status-err', item.error || t('job.status.failed')],
+      cancelled: ['status-neutral', t('job.status.cancelled')]
+    };
+    const [cls, label] = statusMap[item.status] || ['status-neutral', item.status];
+    return `
+      <div class="job-item-row">
+        <div>
+          <div class="mono-text">${escapeHtml(item.relativePath)}</div>
+          <div class="hint-text">${escapeHtml(`${item.paperWidthMm}×${item.paperHeightMm} mm · ${item.targetWidthPx}×${item.targetHeightPx} px`)}</div>
+        </div>
+        <span class="status-pill ${cls}">${escapeHtml(label)}</span>
+      </div>
+    `;
+  }).join('');
+
+  if (job.status === 'completed') {
+    const count = (job.outputFiles || []).length;
+    showPrinterBanner('ok', `${t('printer.exportDone')} (${count} ${t('printer.outputFilesCount')}: ${job.outputRoot})`);
+  } else if (job.status === 'failed') {
+    showPrinterBanner('err', t('printer.exportFailed'));
+  } else if (job.status === 'cancelled') {
+    showPrinterBanner('warn', t('printer.exportCancelled'));
+  }
+}
+
+async function startPrinterExport() {
+  if (!state.printerScanResult) return;
+  const filePaths = Array.from(state.selectedPrinterPaths);
+  if (filePaths.length === 0) return;
+
+  const cfg = getPrinterConfig();
+  hidePrinterBanner();
+  stopPrinterSubscription();
+  try {
+    const job = await apiJson('/api/printer/convert', {
+      method: 'POST',
+      body: JSON.stringify({ ...cfg, filePaths })
+    });
+    state.activePrinterJobId = job.id;
+    renderPrinterJobState(job);
+    els.printerProgressCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+    const es = new EventSource(`/api/printer/jobs/${encodeURIComponent(job.id)}/events`);
+    state.printerEventSource = es;
+    const onPayload = (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (data.id) renderPrinterJobState(data);
+        else if (data.item && state.lastPrinterJob) {
+          const idx = state.lastPrinterJob.items.findIndex((i) => i.filePath === data.item.filePath);
+          if (idx >= 0) state.lastPrinterJob.items[idx] = data.item;
+          state.lastPrinterJob.overallPercent = data.overallPercent;
+          renderPrinterJobState(state.lastPrinterJob);
+        }
+      } catch { /* ignore */ }
+    };
+    es.addEventListener('job_update', onPayload);
+    es.addEventListener('item_update', onPayload);
+    es.addEventListener('job_done', (ev) => {
+      onPayload(ev);
+      stopPrinterSubscription();
+    });
+    es.onerror = () => {
+      stopPrinterSubscription();
+      state.printerPollTimer = setInterval(async () => {
+        try {
+          const fresh = await apiJson(`/api/printer/jobs/${encodeURIComponent(job.id)}`);
+          renderPrinterJobState(fresh);
+          if (['completed', 'failed', 'cancelled'].includes(fresh.status)) {
+            stopPrinterSubscription();
+          }
+        } catch {
+          stopPrinterSubscription();
+        }
+      }, 1000);
+    };
+  } catch (err) {
+    showPrinterBanner('err', err.message);
+  }
+}
+
+async function loadSystemPrinters() {
+  if (!els.printerDeviceSelect) return;
+  const previous = els.printerDeviceSelect.value;
+  try {
+    const data = await apiJson('/api/printer/printers');
+    const printers = data.printers || [];
+    if (printers.length === 0) {
+      els.printerDeviceSelect.replaceChildren(new Option(t('printer.noSystemPrinter'), ''));
+      return;
+    }
+    els.printerDeviceSelect.replaceChildren(
+      ...printers.map((p) => new Option(`${p.name}${p.isDefault ? ' ★' : ''} (${p.status})`, p.name))
+    );
+    if (previous && printers.some((p) => p.name === previous)) {
+      els.printerDeviceSelect.value = previous;
+    } else if (data.defaultPrinter) {
+      els.printerDeviceSelect.value = data.defaultPrinter;
+    }
+  } catch {
+    els.printerDeviceSelect.replaceChildren(new Option(t('printer.noSystemPrinter'), ''));
+  }
+}
+
+async function runOsDirectPrint() {
+  if (!state.printerScanResult) return;
+  const printerName = els.printerDeviceSelect?.value;
+  if (!printerName) {
+    return runDirectPrint();
+  }
+  const filePaths = Array.from(state.selectedPrinterPaths);
+  if (filePaths.length === 0) return;
+
+  const cfg = getPrinterConfig();
+  hidePrinterBanner();
+  els.printerDirectPrintBtn.disabled = true;
+  showPrinterBanner('warn', `${t('printer.printingToOs')} (${printerName})`);
+  try {
+    const res = await apiJson('/api/printer/print', {
+      method: 'POST',
+      body: JSON.stringify({
+        ...cfg,
+        filePaths,
+        printerName,
+        copies: Number(els.printerCopiesInput?.value) || 1
+      })
+    });
+    showPrinterBanner('ok', `${t('printer.printedToOs')} ${res.printerName}: ${res.spoolMessage}`);
+  } catch (err) {
+    showPrinterBanner('err', err.message);
+  } finally {
+    els.printerDirectPrintBtn.disabled = false;
+  }
+}
+
+async function runDirectPrint() {
+  if (!state.printerScanResult) return;
+  const cfg = getPrinterConfig();
+  const chosen = state.printerScanResult.items.filter(
+    (item) => item.status === 'ready' && state.selectedPrinterPaths.has(item.filePath)
+  );
+  if (chosen.length === 0) return;
+
+  const first = chosen[0];
+  let pageStyle = document.getElementById('printerPageStyle');
+  if (!pageStyle) {
+    pageStyle = document.createElement('style');
+    pageStyle.id = 'printerPageStyle';
+    document.head.appendChild(pageStyle);
+  }
+  pageStyle.textContent = `@media print { @page { size: ${first.paperWidthMm}mm ${first.paperHeightMm}mm; margin: 0; } }`;
+
+  els.printSheetContainer.innerHTML = '';
+  const loadPromises = chosen.map((item) => {
+    const sheet = document.createElement('div');
+    sheet.className = 'print-sheet';
+    sheet.style.width = `${item.paperWidthMm}mm`;
+    sheet.style.height = `${item.paperHeightMm}mm`;
+
+    const img = document.createElement('img');
+    const qs = new URLSearchParams({
+      path: item.filePath,
+      paperSize: cfg.paperSize,
+      customWidthMm: String(cfg.customWidthMm || 210),
+      customHeightMm: String(cfg.customHeightMm || 297),
+      orientation: cfg.orientation,
+      fitMode: cfg.fitMode,
+      marginMm: String(cfg.marginMm || 0),
+      dpi: '150'
+    });
+    img.src = `/api/printer/preview?${qs.toString()}`;
+    img.alt = item.fileName;
+    sheet.appendChild(img);
+    els.printSheetContainer.appendChild(sheet);
+
+    return new Promise((resolve) => {
+      if (img.complete) return resolve();
+      img.addEventListener('load', resolve, { once: true });
+      img.addEventListener('error', resolve, { once: true });
+    });
+  });
+
+  els.printerDirectPrintBtn.disabled = true;
+  try {
+    await Promise.all(loadPromises);
+    window.print();
+  } finally {
+    els.printerDirectPrintBtn.disabled = false;
+  }
+}
+
+els.printerPaperSizeSelect.addEventListener('change', updatePrinterFormVisibility);
+els.printerOutputModeSelect.addEventListener('change', updatePrinterFormVisibility);
+els.printerBrowseBtn.addEventListener('click', () => {
+  openFolderModal(els.printerTargetInput, { extensions: PRINTER_IMAGE_EXTS });
+});
+els.printerCustomOutputBrowseBtn.addEventListener('click', () => {
+  openFolderModal(els.printerCustomOutputDir);
+});
+els.printerScanForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  runPrinterScan();
+});
+els.printerSelectAllBtn.addEventListener('click', () => {
+  if (!state.printerScanResult) return;
+  for (const item of state.printerScanResult.items) {
+    if (item.status === 'ready') state.selectedPrinterPaths.add(item.filePath);
+  }
+  renderPrinterResults(state.printerScanResult);
+});
+els.printerClearSelBtn.addEventListener('click', () => {
+  state.selectedPrinterPaths.clear();
+  if (state.printerScanResult) renderPrinterResults(state.printerScanResult);
+});
+els.printerMasterCheckbox.addEventListener('change', () => {
+  if (!state.printerScanResult) return;
+  if (els.printerMasterCheckbox.checked) {
+    for (const item of state.printerScanResult.items) {
+      if (item.status === 'ready') state.selectedPrinterPaths.add(item.filePath);
+    }
+  } else {
+    state.selectedPrinterPaths.clear();
+  }
+  renderPrinterResults(state.printerScanResult);
+});
+els.printerExportBtn.addEventListener('click', startPrinterExport);
+els.printerDirectPrintBtn.addEventListener('click', runOsDirectPrint);
+els.printerBrowserPrintBtn?.addEventListener('click', runDirectPrint);
+els.printerRefreshBtn?.addEventListener('click', loadSystemPrinters);
+els.printerCancelJobBtn.addEventListener('click', async () => {
+  if (!state.activePrinterJobId) return;
+  try {
+    await apiJson(`/api/printer/jobs/${encodeURIComponent(state.activePrinterJobId)}/cancel`, { method: 'POST' });
+  } catch (err) {
+    showPrinterBanner('err', err.message);
+  }
+});
+els.printerOpenFolderBtn.addEventListener('click', async () => {
+  if (!state.activePrinterOutputFolder) return;
+  try {
+    await apiJson('/api/open-folder', {
+      method: 'POST',
+      body: JSON.stringify({ folderPath: state.activePrinterOutputFolder })
+    });
+  } catch (err) {
+    showPrinterBanner('err', err.message);
+  }
+});
+updatePrinterFormVisibility();
+
+async function checkBrowserCookiesUi(browserSelect, statusEl, buttonEl) {
+  if (!browserSelect || !statusEl || !buttonEl) return;
+  buttonEl.disabled = true;
+  statusEl.textContent = t('social.checkingBrowserCookie');
+  statusEl.style.color = '';
+  try {
+    const res = await apiJson('/api/social/check-browser-cookies', {
+      method: 'POST',
+      body: JSON.stringify({ cookieBrowser: browserSelect.value })
+    });
+    statusEl.textContent = res.warning || `${t('social.browserCookieOk')} ${res.cookieCount}`;
+    statusEl.style.color = res.undecryptedCount > 0 ? '#fcd34d' : '#6ee7b7';
+  } catch (err) {
+    statusEl.textContent = err.message;
+    statusEl.style.color = '#fca5a5';
+  } finally {
+    buttonEl.disabled = false;
+  }
+}
+
+document.getElementById('socialCheckCookieBtn')?.addEventListener('click', () => {
+  checkBrowserCookiesUi(
+    els.socialCookieBrowser,
+    document.getElementById('socialCookieBrowserStatus'),
+    document.getElementById('socialCheckCookieBtn')
+  );
+});
+document.getElementById('vaultCheckCookieBtn')?.addEventListener('click', () => {
+  checkBrowserCookiesUi(
+    els.vaultCookieBrowser,
+    document.getElementById('vaultCookieBrowserStatus'),
+    document.getElementById('vaultCheckCookieBtn')
+  );
+});

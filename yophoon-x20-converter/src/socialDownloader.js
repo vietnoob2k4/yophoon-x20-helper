@@ -8,6 +8,7 @@ import { promisify } from 'node:util';
 import { IMAGE_EXTENSIONS, convertImageFileToJpg, ensureX20ImageFile, imageFileNeedsX20Conversion } from './imageCompatibility.js';
 export { convertImageFileToJpg } from './imageCompatibility.js';
 import { checkTooling } from './ffmpeg.js';
+import { getHistoryPaths, recordDownloadHistory } from './downloadHistory.js';
 import { convertDownloadedVideoToX20 } from './downloadCompatibility.js';
 import { VIDEO_EXTENSIONS, cleanPathInput, ensureDirectory } from './config.js';
 import { cookieTextToNetscapeContent, isNetscapeCookiesText } from './httpClient.js';
@@ -39,7 +40,95 @@ for (const [letters, replacement] of Object.entries(FACEBOOK_NAME_REPLACEMENTS))
 FACEBOOK_NAME_REPLACEMENTS['\u0300-\u036f'] = '';
 
 
-const ALLOWED_COOKIES_BROWSERS = new Set(['chrome', 'firefox', 'edge', 'brave', 'safari', 'chromium']);
+const ALLOWED_COOKIES_BROWSERS = new Set([
+  'chrome',
+  'firefox',
+  'edge',
+  'brave',
+  'safari',
+  'chromium',
+  'opera',
+  'vivaldi'
+]);
+
+/**
+ * Extract cookies from an installed browser into a temporary Netscape cookies.txt file via yt-dlp.
+ */
+export async function extractBrowserCookiesToFile(browserName, options = {}) {
+  const browser = String(browserName || '').trim().toLowerCase();
+  if (!ALLOWED_COOKIES_BROWSERS.has(browser)) {
+    throw new Error(`Trình duyệt không được hỗ trợ lấy cookies: ${browserName || '(trống)'}`);
+  }
+
+  const tempCookieFile = path.join(os.tmpdir(), `yophoon-browser-cookies-${crypto.randomUUID()}.txt`);
+  const args = [
+    '--cookies-from-browser',
+    browser,
+    '--cookies',
+    tempCookieFile,
+    '--skip-download',
+    '--no-warnings',
+    'http://127.0.0.1:1'
+  ];
+
+  let stderr = '';
+  try {
+    await execFileAsync(YTDLP_BIN, args, {
+      timeout: 15000,
+      windowsHide: true,
+      ...(options.signal ? { signal: options.signal } : {})
+    });
+  } catch (err) {
+    if (options.signal?.aborted) {
+      await fs.unlink(tempCookieFile).catch(() => {});
+      throw new Error('Đã hủy bởi người dùng');
+    }
+    stderr = `${err.stderr || ''}\n${err.message || ''}`;
+  }
+
+  let content = '';
+  try {
+    content = await fs.readFile(tempCookieFile, 'utf8');
+  } catch {
+    content = '';
+  }
+
+  const cookieLines = content
+    .split(/\r?\n/)
+    .filter((line) => line.trim() && !line.startsWith('#'));
+
+  const undecryptedMatch = stderr.match(/\((\d+)\s+could not be decrypted\)/i);
+  const undecryptedCount = undecryptedMatch ? Number(undecryptedMatch[1]) : 0;
+
+  if (cookieLines.length === 0) {
+    await fs.unlink(tempCookieFile).catch(() => {});
+    if (/could not find .* cookies database/i.test(stderr)) {
+      throw new Error(
+        `Không tìm thấy dữ liệu cookies của trình duyệt "${browser}". Hãy kiểm tra xem bạn đã cài và đăng nhập trên "${browser}" chưa.`
+      );
+    }
+    if (/PermissionError|Could not copy|locked|DPAPI|App-Bound|decrypt/i.test(stderr)) {
+      throw new Error(
+        `Không thể đọc/giải mã cookies từ "${browser}" (trình duyệt đang khóa file hoặc dùng mã hóa App-Bound/Keyring). Hãy đóng hoàn toàn "${browser}" rồi thử lại, hoặc dùng Firefox, hoặc xuất file cookies.txt rồi chọn "Dùng file cookies.txt".`
+      );
+    }
+    throw new Error(
+      `Không lấy được cookies từ trình duyệt "${browser}". Hãy thử đóng trình duyệt rồi thử lại, hoặc dùng Firefox / file cookies.txt.`
+    );
+  }
+
+  let warning = '';
+  if (undecryptedCount > 0) {
+    warning = `Đọc được ${cookieLines.length} cookies từ ${browser} (${undecryptedCount} cookies bị khóa giải mã; nếu thiếu phiên đăng nhập, hãy thử đóng trình duyệt, dùng Firefox hoặc file cookies.txt).`;
+  }
+
+  return {
+    tempCookieFile,
+    cookieCount: cookieLines.length,
+    undecryptedCount,
+    warning
+  };
+}
 
 export const SOCIAL_MEDIA_TYPES = {
   BOTH: 'both',
@@ -49,7 +138,7 @@ export const SOCIAL_MEDIA_TYPES = {
 
 /**
  * Detect supported social platform from a URL.
- * Supports Instagram, Facebook, and X (Twitter).
+ * Supports Instagram, Facebook, X (Twitter), TikTok, YouTube, Telegram, and NhatTruyenQQ.
  */
 export function detectSocialPlatform(rawUrl) {
   let parsed;
@@ -84,6 +173,15 @@ export function detectSocialPlatform(rawUrl) {
   }
   if (host === 'tiktok.com' || host.endsWith('.tiktok.com')) {
     return 'tiktok';
+  }
+  if (
+    host === 'youtube.com' ||
+    host.endsWith('.youtube.com') ||
+    host === 'youtu.be' ||
+    host === 'youtube-nocookie.com' ||
+    host.endsWith('.youtube-nocookie.com')
+  ) {
+    return 'youtube';
   }
   if (detectMangaSitePlatform(rawUrl) === 'nhattruyenqq') {
     return 'nhattruyenqq';
@@ -141,6 +239,9 @@ export function detectArchivePlatform(rawUrl) {
   ) {
     return 'imhentai';
   }
+  if (host === 'leakgallery.com' || host.endsWith('.leakgallery.com')) {
+    return 'leakgallery';
+  }
   return null;
 }
 
@@ -166,7 +267,7 @@ export function parseSocialUrls(rawText, options = {}) {
       throw new Error(
         allowArchive
           ? `URL không được hỗ trợ: ${line}`
-          : `URL không được hỗ trợ (chỉ hỗ trợ Instagram, Facebook, X/Twitter, TikTok, Telegram, NhatTruyenQQ): ${line}`
+          : `URL không được hỗ trợ (chỉ hỗ trợ Instagram, Facebook, X/Twitter, TikTok, YouTube, Telegram, NhatTruyenQQ): ${line}`
       );
     }
     unique.push({ url: line, platform });
@@ -253,6 +354,9 @@ export function buildYtDlpArgs(url, options = {}) {
     args.splice(args.indexOf('--ignore-errors'), 1);
     args.push('--ignore-config', '--proxy', proxy);
   }
+  if (options.downloadArchiveFile) {
+    args.push('--download-archive', path.resolve(cleanPathInput(options.downloadArchiveFile)));
+  }
   appendStaticCookieArgs(args, options, 'yt-dlp');
 
   args.push(url);
@@ -285,6 +389,9 @@ export function buildGalleryDlArgs(url, options = {}) {
 
   const proxy = normalizeDownloadProxy(options);
   if (proxy) args.push('--config-ignore', '--proxy', proxy);
+  if (options.downloadArchiveFile) {
+    args.push('--download-archive', path.resolve(cleanPathInput(options.downloadArchiveFile)));
+  }
   appendStaticCookieArgs(args, options, 'gallery-dl');
 
   args.push(url);
@@ -390,11 +497,31 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
   const mediaType = options.mediaType || SOCIAL_MEDIA_TYPES.BOTH;
   const isTelegram = item.platform === 'telegram';
 
+  const skipDuplicates = options.skipDuplicates !== false;
+  const historyPaths = getHistoryPaths(options.historyDir);
+  await fs.mkdir(historyPaths.historyDir, { recursive: true }).catch(() => {});
+
   // Convert any pasted cookies (Netscape, Cookie header string, or bare X auth_token) into a temp Netscape file
   // so gallery-dl extractors (e.g. X/Twitter) read them into extractor.cookies properly.
   let tempCookieFile = null;
-  let effectiveOptions = options;
-  if (!isTelegram && options.cookieMode === 'paste' && options.cookieText) {
+  let effectiveOptions = { ...options };
+  if (!isTelegram && options.cookieMode === 'browser' && options.cookieBrowser) {
+    onProgress?.({
+      tool: 'cookies',
+      downloadedCount: 0,
+      lastMessage: `Đang lấy cookies từ trình duyệt ${options.cookieBrowser}...`
+    });
+    const extracted = await extractBrowserCookiesToFile(options.cookieBrowser, { signal });
+    tempCookieFile = extracted.tempCookieFile;
+    effectiveOptions = {
+      ...options,
+      cookieMode: 'file',
+      cookieFile: tempCookieFile
+    };
+    if (extracted.warning) {
+      onProgress?.({ tool: 'cookies', downloadedCount: 0, lastMessage: extracted.warning.slice(0, 140) });
+    }
+  } else if (!isTelegram && options.cookieMode === 'paste' && options.cookieText) {
     const netscapeContent = cookieTextToNetscapeContent(options.cookieText, item.url, item.platform);
     if (netscapeContent) {
       tempCookieFile = path.join(os.tmpdir(), `yophoon-cookies-${crypto.randomUUID()}.txt`);
@@ -413,14 +540,28 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
 
   if (!isTelegram) {
     const tooling = await checkSocialTooling();
-    if (mediaType === SOCIAL_MEDIA_TYPES.VIDEO) {
+    if (item.platform === 'leakgallery') {
+      if (!tooling.galleryDl.available) {
+        if (tempCookieFile) await fs.unlink(tempCookieFile).catch(() => {});
+        throw new Error('Chưa cài đặt gallery-dl. Vui lòng cài gallery-dl (hoặc chạy lại ./start.sh).');
+      }
+      toolName = 'gallery-dl';
+      bin = GALLERYDL_BIN;
+      args = buildGalleryDlArgs(item.url, {
+        ...effectiveOptions,
+        ...(skipDuplicates ? { downloadArchiveFile: historyPaths.galleryDlArchive } : {})
+      });
+    } else if (item.platform === 'youtube' || mediaType === SOCIAL_MEDIA_TYPES.VIDEO) {
       if (!tooling.ytDlp.available) {
         if (tempCookieFile) await fs.unlink(tempCookieFile).catch(() => {});
         throw new Error('Chưa cài đặt yt-dlp. Vui lòng cài yt-dlp (hoặc chạy lại ./start.sh).');
       }
       toolName = 'yt-dlp';
       bin = YTDLP_BIN;
-      args = buildYtDlpArgs(item.url, effectiveOptions);
+      args = buildYtDlpArgs(item.url, {
+        ...effectiveOptions,
+        ...(skipDuplicates ? { downloadArchiveFile: historyPaths.ytDlpArchive } : {})
+      });
     } else if (mediaType === SOCIAL_MEDIA_TYPES.IMAGE) {
       if (!tooling.galleryDl.available) {
         if (tempCookieFile) await fs.unlink(tempCookieFile).catch(() => {});
@@ -428,22 +569,34 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
       }
       toolName = 'gallery-dl';
       bin = GALLERYDL_BIN;
-      args = buildGalleryDlArgs(item.url, effectiveOptions);
+      args = buildGalleryDlArgs(item.url, {
+        ...effectiveOptions,
+        ...(skipDuplicates ? { downloadArchiveFile: historyPaths.galleryDlArchive } : {})
+      });
     } else {
       // BOTH: for TikTok prefer yt-dlp (profiles/videos); for IG/FB/X prefer gallery-dl (images + videos)
       const preferYtDlp = item.platform === 'tiktok';
       if (preferYtDlp && tooling.ytDlp.available) {
         toolName = 'yt-dlp';
         bin = YTDLP_BIN;
-        args = buildYtDlpArgs(item.url, effectiveOptions);
+        args = buildYtDlpArgs(item.url, {
+          ...effectiveOptions,
+          ...(skipDuplicates ? { downloadArchiveFile: historyPaths.ytDlpArchive } : {})
+        });
       } else if (tooling.galleryDl.available) {
         toolName = 'gallery-dl';
         bin = GALLERYDL_BIN;
-        args = buildGalleryDlArgs(item.url, effectiveOptions);
+        args = buildGalleryDlArgs(item.url, {
+          ...effectiveOptions,
+          ...(skipDuplicates ? { downloadArchiveFile: historyPaths.galleryDlArchive } : {})
+        });
       } else if (tooling.ytDlp.available) {
         toolName = 'yt-dlp';
         bin = YTDLP_BIN;
-        args = buildYtDlpArgs(item.url, effectiveOptions);
+        args = buildYtDlpArgs(item.url, {
+          ...effectiveOptions,
+          ...(skipDuplicates ? { downloadArchiveFile: historyPaths.ytDlpArchive } : {})
+        });
       } else {
         if (tempCookieFile) await fs.unlink(tempCookieFile).catch(() => {});
         throw new Error(
@@ -459,6 +612,18 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
   const shouldConvertToJpg = Boolean(options.convertForX20) || Boolean(options.convertToJpg) || item.platform === 'imhentai';
   const downloadedImagePaths = new Set();
   const downloadedVideoPaths = new Set();
+  const downloadedHistoryEntries = [];
+  const trackHistoryFile = (rawPath) => {
+    const trimmed = String(rawPath || '').trim();
+    if (!trimmed) return;
+    const resolved = path.isAbsolute(trimmed) ? trimmed : path.resolve(outputDir, trimmed);
+    downloadedHistoryEntries.push({
+      key: `${item.platform}:${resolved}`,
+      url: item.url,
+      platform: item.platform,
+      filePath: resolved
+    });
+  };
   const collectVideo = (rawPath) => {
     const file = path.resolve(outputDir, rawPath);
     const relative = path.relative(outputDir, file);
@@ -494,9 +659,10 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
             // gallery-dl prints each saved file path on stdout (prefixed with "# " if skipped)
             if (stream === 'stdout' && !line.startsWith('[')) {
               downloadedCount += 1;
-              if (options.convertForX20) collectVideo(line.startsWith('# ') ? line.slice(2).trim() : line);
+              const rawPath = line.startsWith('# ') ? line.slice(2).trim() : line;
+              if (rawPath && !line.startsWith('# ')) trackHistoryFile(rawPath);
+              if (options.convertForX20) collectVideo(rawPath);
               if (shouldConvertToJpg || autoX20) {
-                const rawPath = line.startsWith('# ') ? line.slice(2).trim() : line;
                 if (rawPath) {
                   const resolvedPath = path.isAbsolute(rawPath)
                     ? rawPath
@@ -511,10 +677,14 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
             }
           } else if (toolName === 'yt-dlp') {
             if (options.convertForX20 && stream === 'stdout' && line.startsWith('__X20_FILE__')) {
-              collectVideo(line.slice('__X20_FILE__'.length));
+              const p = line.slice('__X20_FILE__'.length);
+              collectVideo(p);
+              trackHistoryFile(p);
               downloadedCount += 1;
             }
             if (!options.convertForX20 && (line.includes('[download] Destination:') || line.includes('has already been downloaded'))) {
+              const destMatch = line.match(/\[download\] Destination:\s*(.+)$/);
+              if (destMatch) trackHistoryFile(destMatch[1]);
               downloadedCount += 1;
             }
           }
@@ -613,6 +783,17 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
     signal?.throwIfAborted();
     if (downloadError) throw downloadError;
   } finally {
+    if (downloadedHistoryEntries.length > 0) {
+      await recordDownloadHistory(downloadedHistoryEntries, options.historyDir);
+    } else if (downloadedCount > 0 || downloadedImagePaths.size > 0 || downloadedVideoPaths.size > 0) {
+      const fallbackEntries = [
+        ...Array.from(downloadedImagePaths).map((p) => ({ key: `${item.platform}:${p}`, url: item.url, platform: item.platform, filePath: p })),
+        ...Array.from(downloadedVideoPaths).map((p) => ({ key: `${item.platform}:${p}`, url: item.url, platform: item.platform, filePath: p }))
+      ];
+      if (fallbackEntries.length > 0) {
+        await recordDownloadHistory(fallbackEntries, options.historyDir);
+      }
+    }
     if (tempCookieFile) {
       await fs.unlink(tempCookieFile).catch(() => {});
     }

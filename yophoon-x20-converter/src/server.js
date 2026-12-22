@@ -24,8 +24,17 @@ import { jobManager } from './jobs.js';
 import { executeMangaRename, scanMangaFolder } from './mangaRenamer.js';
 import { scanPdfTarget } from './pdfConverter.js';
 import { pdfJobManager } from './pdfJobs.js';
+import {
+  listSystemPrinters,
+  printDirectToOsPrinter,
+  renderImageFittedToPaper,
+  scanPrintTarget
+} from './printerConverter.js';
+import { printerJobManager } from './printerJobs.js';
+import { IMAGE_EXTENSIONS } from './imageCompatibility.js';
 import { browseDirectory, scanFolder } from './scanner.js';
-import { checkSocialTooling } from './socialDownloader.js';
+import { checkSocialTooling, extractBrowserCookiesToFile } from './socialDownloader.js';
+import { getHistoryPaths } from './downloadHistory.js';
 import { socialJobManager } from './socialJobs.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -199,6 +208,7 @@ async function handleApi(req, res, urlObj) {
       tooling,
       socialTooling,
       gdriveTooling,
+      downloadHistoryFile: getHistoryPaths().historyFile,
       profiles: Object.values(PROFILES)
     });
   }
@@ -300,6 +310,120 @@ async function handleApi(req, res, urlObj) {
     );
   }
 
+  if (req.method === 'GET' && pathname === '/api/printer/printers') {
+    const result = await listSystemPrinters();
+    return sendJson(res, 200, result);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/printer/print') {
+    const body = await readJsonBody(req);
+    const scan = await scanPrintTarget(body.targetPath, {
+      includeSubfolders: Boolean(body.includeSubfolders),
+      paperSize: body.paperSize,
+      customWidthMm: body.customWidthMm,
+      customHeightMm: body.customHeightMm,
+      orientation: body.orientation,
+      fitMode: body.fitMode,
+      marginMm: body.marginMm,
+      dpi: body.dpi,
+      normalizeNames: body.normalizeNames !== false
+    });
+    const selectedSet = Array.isArray(body.filePaths)
+      ? new Set(body.filePaths.map((p) => path.resolve(cleanPathInput(p))))
+      : null;
+    const chosenItems = scan.items.filter(
+      (item) => item.status === 'ready' && (!selectedSet || selectedSet.has(path.resolve(item.filePath)))
+    );
+    const result = await printDirectToOsPrinter(scan, chosenItems, {
+      printerName: body.printerName,
+      copies: body.copies,
+      customWidthMm: body.customWidthMm,
+      customHeightMm: body.customHeightMm
+    });
+    return sendJson(res, 200, { ok: true, ...result });
+  }
+
+  if (req.method === 'POST' && pathname === '/api/printer/scan') {
+    const body = await readJsonBody(req);
+    const result = await scanPrintTarget(body.targetPath, {
+      includeSubfolders: Boolean(body.includeSubfolders),
+      paperSize: body.paperSize,
+      customWidthMm: body.customWidthMm,
+      customHeightMm: body.customHeightMm,
+      orientation: body.orientation,
+      fitMode: body.fitMode,
+      marginMm: body.marginMm,
+      dpi: body.dpi,
+      outputFormat: body.outputFormat,
+      outputMode: body.outputMode,
+      customOutputDir: body.customOutputDir,
+      normalizeNames: body.normalizeNames !== false
+    });
+    return sendJson(res, 200, result);
+  }
+
+  if (req.method === 'POST' && pathname === '/api/printer/convert') {
+    const body = await readJsonBody(req);
+    const job = await printerJobManager.startJob({
+      targetPath: body.targetPath,
+      filePaths: body.filePaths,
+      includeSubfolders: Boolean(body.includeSubfolders),
+      paperSize: body.paperSize,
+      customWidthMm: body.customWidthMm,
+      customHeightMm: body.customHeightMm,
+      orientation: body.orientation,
+      fitMode: body.fitMode,
+      marginMm: body.marginMm,
+      dpi: body.dpi,
+      outputFormat: body.outputFormat,
+      outputMode: body.outputMode,
+      customOutputDir: body.customOutputDir,
+      normalizeNames: body.normalizeNames !== false
+    });
+    return sendJson(res, 202, job);
+  }
+
+  const printerJobMatch = pathname.match(/^\/api\/printer\/jobs\/([^/]+?)(?:\/(events|cancel))?$/);
+  if (printerJobMatch) {
+    return handleJobLifecycle(
+      req,
+      res,
+      printerJobManager,
+      decodeURIComponent(printerJobMatch[1]),
+      printerJobMatch[2]
+    );
+  }
+
+  if (req.method === 'GET' && pathname === '/api/printer/preview') {
+    const rawPath = urlObj.searchParams.get('path') || '';
+    const resolved = path.resolve(cleanPathInput(rawPath));
+    const ext = path.extname(resolved).toLowerCase();
+    if (!IMAGE_EXTENSIONS.has(ext)) {
+      return sendJson(res, 403, { error: 'Chỉ hỗ trợ xem trước file ảnh' });
+    }
+    const stat = await fs.stat(resolved);
+    if (!stat.isFile()) {
+      return sendJson(res, 404, { error: 'Không tìm thấy file' });
+    }
+    const rendered = await renderImageFittedToPaper(resolved, {
+      paperSize: urlObj.searchParams.get('paperSize') || 'A4',
+      customWidthMm: urlObj.searchParams.get('customWidthMm'),
+      customHeightMm: urlObj.searchParams.get('customHeightMm'),
+      orientation: urlObj.searchParams.get('orientation') || 'auto',
+      fitMode: urlObj.searchParams.get('fitMode') || 'contain',
+      marginMm: urlObj.searchParams.get('marginMm') || 0,
+      dpi: Number(urlObj.searchParams.get('dpi')) || 150,
+      outputImageFormat: 'jpg',
+      jpegQuality: 90
+    });
+    res.writeHead(200, {
+      'Content-Type': 'image/jpeg',
+      'Cache-Control': 'no-store'
+    });
+    res.end(rendered.buffer);
+    return;
+  }
+
   if (req.method === 'POST' && pathname === '/api/comic/scan') {
     const body = await readJsonBody(req);
     const result = await scanComicTarget(body.targetPath, {
@@ -354,6 +478,19 @@ async function handleApi(req, res, urlObj) {
     return sendJson(res, 200, await checkWarpProxy(body));
   }
 
+  if (req.method === 'POST' && pathname === '/api/social/check-browser-cookies') {
+    assertTelegramLocalRequest(req);
+    const body = await readJsonBody(req);
+    const result = await extractBrowserCookiesToFile(body.cookieBrowser);
+    await fs.unlink(result.tempCookieFile).catch(() => {});
+    return sendJson(res, 200, {
+      ok: true,
+      cookieCount: result.cookieCount,
+      undecryptedCount: result.undecryptedCount,
+      warning: result.warning
+    });
+  }
+
   if (req.method === 'POST' && pathname === '/api/social/download') {
     assertTelegramLocalRequest(req);
     const body = await readJsonBody(req);
@@ -372,6 +509,7 @@ async function handleApi(req, res, urlObj) {
       allowArchive: false,
       convertForX20: body.convertForX20 === true,
       telegramUseAccount: body.telegramUseAccount === true,
+      skipDuplicates: body.skipDuplicates !== false,
       convertToJpg: Boolean(body.convertToJpg)
     });
     return sendJson(res, 202, job);
@@ -392,6 +530,7 @@ async function handleApi(req, res, urlObj) {
       cookieFile: body.cookieFile,
       cookieText: body.cookieText,
       allowArchive: true,
+      skipDuplicates: body.skipDuplicates !== false,
       convertToJpg: body.convertToJpg !== false
     });
     return sendJson(res, 202, job);

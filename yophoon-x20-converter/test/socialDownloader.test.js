@@ -6,6 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { promisify } from 'node:util';
 import { cookieTextToNetscapeContent } from '../src/httpClient.js';
+import { getHistoryPaths, hasHistoryKey, readDownloadHistory, recordDownloadHistory } from '../src/downloadHistory.js';
 import { createAppServer } from '../src/server.js';
 import {
   buildGalleryDlArgs,
@@ -13,6 +14,7 @@ import {
   convertImageFileToJpg,
   detectArchivePlatform,
   detectSocialPlatform,
+  extractBrowserCookiesToFile,
   isNetscapeCookiesText,
   parseSocialUrls
 } from '../src/socialDownloader.js';
@@ -39,7 +41,7 @@ test('parseSocialUrls deduplicates valid URLs and throws on unsupported URLs', (
   assert.equal(parsed[0].platform, 'instagram');
   assert.equal(parsed[1].platform, 'x');
 
-  assert.throws(() => parseSocialUrls('https://youtube.com/watch?v=123'));
+  assert.throws(() => parseSocialUrls('https://example.com/video'));
   assert.throws(() => parseSocialUrls('   '));
 });
 
@@ -212,5 +214,100 @@ test('cookieTextToNetscapeContent converts raw Cookie header and bare X auth_tok
   const netscapeFromHeader = cookieTextToNetscapeContent(headerStr, 'https://x.com/user1', 'x');
   assert.match(netscapeFromHeader, /\.x\.com\tTRUE\t\/\tTRUE\t2147483647\tauth_token\ttok123/);
   assert.match(netscapeFromHeader, /\.x\.com\tTRUE\t\/\tTRUE\t2147483647\tct0\tcsrf456/);
+});
+
+test('extractBrowserCookiesToFile and /api/social/check-browser-cookies validate browser input', async () => {
+  await assert.rejects(() => extractBrowserCookiesToFile('invalid_browser'), /không được hỗ trợ/i);
+
+  const server = createAppServer();
+  try {
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address();
+    const res = await fetch(`http://127.0.0.1:${port}/api/social/check-browser-cookies`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: `http://127.0.0.1:${port}`
+      },
+      body: JSON.stringify({ cookieBrowser: 'unknown_browser' })
+    });
+    assert.equal(res.status, 400);
+    const data = await res.json();
+    assert.match(data.error, /không được hỗ trợ/i);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('detectSocialPlatform and buildYtDlpArgs support YouTube channels, playlists, shorts, and videos', () => {
+  assert.equal(detectSocialPlatform('https://www.youtube.com/@SomeChannel'), 'youtube');
+  assert.equal(detectSocialPlatform('https://www.youtube.com/@SomeChannel/videos'), 'youtube');
+  assert.equal(detectSocialPlatform('https://www.youtube.com/channel/UC123456'), 'youtube');
+  assert.equal(detectSocialPlatform('https://www.youtube.com/playlist?list=PL123456'), 'youtube');
+  assert.equal(detectSocialPlatform('https://m.youtube.com/shorts/abc123'), 'youtube');
+  assert.equal(detectSocialPlatform('https://youtu.be/dQw4w9WgXcQ'), 'youtube');
+
+  const parsed = parseSocialUrls('https://www.youtube.com/@SomeChannel\nhttps://youtu.be/dQw4w9WgXcQ');
+  assert.equal(parsed.length, 2);
+  assert.equal(parsed[0].platform, 'youtube');
+  assert.equal(parsed[1].platform, 'youtube');
+
+  const args = buildYtDlpArgs('https://www.youtube.com/@SomeChannel/videos', {
+    outputDir: '/tmp/yt-out',
+    maxItems: 25
+  });
+  assert.ok(args.includes('--max-downloads'));
+  assert.ok(args.includes('25'));
+  assert.equal(args[args.length - 1], 'https://www.youtube.com/@SomeChannel/videos');
+});
+
+test('detectArchivePlatform and parseSocialUrls support leakgallery in archive mode', () => {
+  assert.equal(detectArchivePlatform('https://leakgallery.com/creator'), 'leakgallery');
+  assert.equal(detectArchivePlatform('https://www.leakgallery.com/CREATOR/12345'), 'leakgallery');
+  assert.equal(detectArchivePlatform('https://leakgallery.com/trending-medias/Week'), 'leakgallery');
+  assert.throws(() => parseSocialUrls('https://leakgallery.com/creator'));
+
+  const parsed = parseSocialUrls('https://leakgallery.com/creator\nhttps://leakgallery.com/most-liked', {
+    allowArchive: true
+  });
+  assert.equal(parsed.length, 2);
+  assert.equal(parsed[0].platform, 'leakgallery');
+  assert.equal(parsed[1].platform, 'leakgallery');
+});
+
+test('downloadHistory records unique entries to JSON file and CLI builders include --download-archive', async () => {
+  const histDir = await fs.mkdtemp(path.join(os.tmpdir(), 'x20-history-test-'));
+  try {
+    const paths = getHistoryPaths(histDir);
+    await recordDownloadHistory(
+      [
+        { key: 'youtube:abc', url: 'https://youtu.be/abc', platform: 'youtube', filePath: '/tmp/abc.mp4' },
+        { key: 'youtube:abc', url: 'https://youtu.be/abc', platform: 'youtube', filePath: '/tmp/abc.mp4' },
+        { key: 'instagram:def', url: 'https://instagram.com/p/def', platform: 'instagram', filePath: '/tmp/def.jpg' }
+      ],
+      histDir
+    );
+
+    const data = await readDownloadHistory(paths.historyFile);
+    assert.equal(data.entries.length, 2);
+    assert.equal(await hasHistoryKey('youtube:abc', histDir), true);
+    assert.equal(await hasHistoryKey('youtube:missing', histDir), false);
+
+    const ytArgs = buildYtDlpArgs('https://www.youtube.com/@SomeChannel', {
+      outputDir: '/tmp/out',
+      downloadArchiveFile: paths.ytDlpArchive
+    });
+    assert.ok(ytArgs.includes('--download-archive'));
+    assert.ok(ytArgs.includes(paths.ytDlpArchive));
+
+    const gdlArgs = buildGalleryDlArgs('https://leakgallery.com/creator', {
+      outputDir: '/tmp/out',
+      downloadArchiveFile: paths.galleryDlArchive
+    });
+    assert.ok(gdlArgs.includes('--download-archive'));
+    assert.ok(gdlArgs.includes(paths.galleryDlArchive));
+  } finally {
+    await fs.rm(histDir, { recursive: true, force: true });
+  }
 });
 

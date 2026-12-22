@@ -53,6 +53,7 @@ class SocialJobManager {
       cookieBrowser: params.cookieBrowser || 'chrome',
       cookieFile: params.cookieFile || '',
       cookieText: params.cookieText || '',
+      skipDuplicates: params.skipDuplicates !== false,
       convertToJpg:
         params.convertToJpg !== undefined
           ? Boolean(params.convertToJpg)
@@ -132,6 +133,7 @@ class SocialJobManager {
             cookieBrowser: job.cookieBrowser,
             cookieFile: job.cookieFile,
             cookieText: job.cookieText,
+            skipDuplicates: job.skipDuplicates,
             convertForX20: job.convertForX20,
             convertToJpg: job.convertToJpg
           },

@@ -961,3 +961,53 @@ h3 {
 .proxy-content .btn { align-self: flex-start; }
 #downloadProxyUrl { flex: none; width: 100%; }
 .proxy-content a { color: var(--primary); font-size: 13px; }
+
+.inline-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.print-sheet-container {
+  display: none;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .device-sidebar,
+  .app-shell,
+  .modal-backdrop {
+    display: none !important;
+  }
+
+  .print-sheet-container {
+    display: block !important;
+  }
+
+  .print-sheet {
+    page-break-after: always;
+    break-after: page;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: #ffffff;
+  }
+
+  .print-sheet:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .print-sheet img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+}
