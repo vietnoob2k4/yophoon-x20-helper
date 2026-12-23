@@ -2,7 +2,12 @@ import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import { cleanPathInput } from './config.js';
-import { GDRIVE_SYNC_MODES, runRcloneSync } from './gdriveSync.js';
+import {
+  GDRIVE_SYNC_MODES,
+  GDRIVE_SYNC_TYPES,
+  buildRcloneDriveToDriveArgs,
+  runRcloneSync
+} from './gdriveSync.js';
 
 class GdriveJobManager {
   constructor() {
@@ -14,18 +19,58 @@ class GdriveJobManager {
   }
 
   async startJob(params) {
-    const cleanedLocal = cleanPathInput(params.localFolder || '');
-    if (!cleanedLocal) {
-      throw new Error('Vui lòng chọn thư mục cần đồng bộ lên Google Drive');
-    }
-    const localFolder = path.resolve(cleanedLocal);
-    const remoteName = String(params.remoteName || '').trim().replace(/:$/, '');
-    if (!remoteName) {
-      throw new Error('Vui lòng chọn hoặc kết nối tài khoản Google Drive (rclone remote)');
-    }
-
+    const syncType =
+      params.syncType === GDRIVE_SYNC_TYPES.DRIVE_TO_DRIVE
+        ? GDRIVE_SYNC_TYPES.DRIVE_TO_DRIVE
+        : GDRIVE_SYNC_TYPES.LOCAL_TO_DRIVE;
     const mode = params.mode === GDRIVE_SYNC_MODES.SYNC ? GDRIVE_SYNC_MODES.SYNC : GDRIVE_SYNC_MODES.COPY;
+    const remoteName = String(params.remoteName || '').trim().replace(/:$/, '');
     const remoteFolder = String(params.remoteFolder || '').trim();
+
+    let localFolder = '';
+    let sourceRemoteName = '';
+    let sourceFolder = '';
+    let sourceIsFolderId = false;
+    let sharedWithMe = false;
+    let serverSide = false;
+    let skipGoogleDocs = false;
+
+    if (syncType === GDRIVE_SYNC_TYPES.DRIVE_TO_DRIVE) {
+      sourceRemoteName = String(params.sourceRemoteName || '').trim().replace(/:$/, '');
+      if (!sourceRemoteName) {
+        throw new Error('Vui lòng chọn tài khoản Google Drive nguồn (Drive A)');
+      }
+      if (!remoteName) {
+        throw new Error('Vui lòng chọn tài khoản Google Drive đích (Drive B)');
+      }
+      sourceFolder = String(params.sourceFolder || '').trim();
+      sourceIsFolderId = Boolean(params.sourceIsFolderId);
+      sharedWithMe = Boolean(params.sharedWithMe);
+      serverSide = Boolean(params.serverSide);
+      skipGoogleDocs = Boolean(params.skipGoogleDocs);
+
+      // Validate source/dest specs and prevent identical-folder self-sync upfront
+      buildRcloneDriveToDriveArgs({
+        sourceRemoteName,
+        destRemoteName: remoteName,
+        sourceFolder,
+        sourceIsFolderId,
+        sharedWithMe,
+        destFolder: remoteFolder,
+        mode,
+        serverSide,
+        skipGoogleDocs
+      });
+    } else {
+      const cleanedLocal = cleanPathInput(params.localFolder || '');
+      if (!cleanedLocal) {
+        throw new Error('Vui lòng chọn thư mục cần đồng bộ lên Google Drive');
+      }
+      localFolder = path.resolve(cleanedLocal);
+      if (!remoteName) {
+        throw new Error('Vui lòng chọn hoặc kết nối tài khoản Google Drive (rclone remote)');
+      }
+    }
 
     const jobId = crypto.randomUUID();
     const emitter = new EventEmitter();
@@ -33,10 +78,17 @@ class GdriveJobManager {
 
     const job = {
       id: jobId,
+      syncType,
       localFolder,
+      sourceRemoteName,
+      sourceFolder,
+      sourceIsFolderId,
+      sharedWithMe,
       remoteName,
       remoteFolder,
       mode,
+      serverSide,
+      skipGoogleDocs,
       status: 'running',
       percent: 0,
       summaryLine: '',
@@ -66,10 +118,17 @@ class GdriveJobManager {
   serializeJob(job) {
     return {
       id: job.id,
+      syncType: job.syncType,
       localFolder: job.localFolder,
+      sourceRemoteName: job.sourceRemoteName,
+      sourceFolder: job.sourceFolder,
+      sourceIsFolderId: job.sourceIsFolderId,
+      sharedWithMe: job.sharedWithMe,
       remoteName: job.remoteName,
       remoteFolder: job.remoteFolder,
       mode: job.mode,
+      serverSide: job.serverSide,
+      skipGoogleDocs: job.skipGoogleDocs,
       status: job.status,
       percent: job.percent,
       summaryLine: job.summaryLine,
@@ -87,10 +146,19 @@ class GdriveJobManager {
     try {
       await runRcloneSync(
         {
+          syncType: job.syncType,
           localFolder: job.localFolder,
+          sourceRemoteName: job.sourceRemoteName,
+          sourceFolder: job.sourceFolder,
+          sourceIsFolderId: job.sourceIsFolderId,
+          sharedWithMe: job.sharedWithMe,
           remoteName: job.remoteName,
+          destRemoteName: job.remoteName,
           remoteFolder: job.remoteFolder,
-          mode: job.mode
+          destFolder: job.remoteFolder,
+          mode: job.mode,
+          serverSide: job.serverSide,
+          skipGoogleDocs: job.skipGoogleDocs
         },
         (prog) => {
           if (prog.percent !== null) job.percent = prog.percent;

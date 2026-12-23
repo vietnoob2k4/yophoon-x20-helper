@@ -66,6 +66,7 @@ const state = {
 
   lastGdriveJob: null,
   activeGdriveJobId: null,
+  gdriveSyncType: 'local_to_drive',
   gdriveEventSource: null,
   gdrivePollTimer: null
 };
@@ -453,12 +454,27 @@ const els = {
   cancelGdriveModalBtn: document.getElementById('cancelGdriveModalBtn'),
   gdriveAlertBanner: document.getElementById('gdriveAlertBanner'),
   gdriveSyncForm: document.getElementById('gdriveSyncForm'),
+  gdriveSyncTypeBtns: document.querySelectorAll('[data-gdrive-sync-type]'),
+  gdriveNewRemoteNameInput: document.getElementById('gdriveNewRemoteNameInput'),
+  gdriveLocalSourceWrap: document.getElementById('gdriveLocalSourceWrap'),
+  gdriveRemoteSourceWrap: document.getElementById('gdriveRemoteSourceWrap'),
+  gdriveD2dOptionsWrap: document.getElementById('gdriveD2dOptionsWrap'),
   gdriveLocalFolderInput: document.getElementById('gdriveLocalFolderInput'),
   gdriveBrowseBtn: document.getElementById('gdriveBrowseBtn'),
+  gdriveSourceRemoteSelect: document.getElementById('gdriveSourceRemoteSelect'),
+  gdriveSourceFolderInput: document.getElementById('gdriveSourceFolderInput'),
+  gdriveBrowseSourceBtn: document.getElementById('gdriveBrowseSourceBtn'),
+  gdriveSourceIsFolderId: document.getElementById('gdriveSourceIsFolderId'),
+  gdriveSharedWithMe: document.getElementById('gdriveSharedWithMe'),
+  gdriveSourceFoldersBox: document.getElementById('gdriveSourceFoldersBox'),
   gdriveRemoteSelect: document.getElementById('gdriveRemoteSelect'),
   gdriveConnectBtn: document.getElementById('gdriveConnectBtn'),
   gdriveRemoteFolderInput: document.getElementById('gdriveRemoteFolderInput'),
+  gdriveBrowseDestBtn: document.getElementById('gdriveBrowseDestBtn'),
+  gdriveDestFoldersBox: document.getElementById('gdriveDestFoldersBox'),
   gdriveModeSelect: document.getElementById('gdriveModeSelect'),
+  gdriveServerSide: document.getElementById('gdriveServerSide'),
+  gdriveSkipGdocs: document.getElementById('gdriveSkipGdocs'),
   gdriveProgressWrap: document.getElementById('gdriveProgressWrap'),
   gdriveStatusText: document.getElementById('gdriveStatusText'),
   gdriveProgressBar: document.getElementById('gdriveProgressBar'),
@@ -3239,11 +3255,51 @@ function getSuggestedFolderForGdrive() {
   }
 }
 
+function setGdriveSyncType(syncType) {
+  state.gdriveSyncType = syncType === 'drive_to_drive' ? 'drive_to_drive' : 'local_to_drive';
+  els.gdriveSyncTypeBtns.forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.gdriveSyncType === state.gdriveSyncType);
+  });
+  const isD2d = state.gdriveSyncType === 'drive_to_drive';
+  els.gdriveLocalSourceWrap.classList.toggle('hidden', isD2d);
+  els.gdriveRemoteSourceWrap.classList.toggle('hidden', !isD2d);
+  els.gdriveD2dOptionsWrap.classList.toggle('hidden', !isD2d);
+  hideGdriveBanner();
+  if (isD2d && els.gdriveRemoteSelect.options.length === 1 && els.gdriveRemoteSelect.options[0].value) {
+    showGdriveBanner('warn', t('gdrive.needSecondAccountHint'));
+  }
+}
+
+function populateGdriveRemoteSelect(selectEl, remotes, preferredIndex = 0) {
+  if (!selectEl) return;
+  const previous = selectEl.value;
+  selectEl.innerHTML = '';
+  if (!remotes || remotes.length === 0) {
+    const opt = document.createElement('option');
+    opt.value = '';
+    opt.textContent = '--';
+    selectEl.appendChild(opt);
+    return;
+  }
+  for (const remote of remotes) {
+    const opt = document.createElement('option');
+    opt.value = remote;
+    opt.textContent = `${remote}:`;
+    selectEl.appendChild(opt);
+  }
+  if (previous && remotes.includes(previous)) {
+    selectEl.value = previous;
+  } else if (remotes[preferredIndex]) {
+    selectEl.value = remotes[preferredIndex];
+  }
+}
+
 async function refreshGdriveRemotes() {
   try {
     const data = await apiJson('/api/gdrive/remotes');
-    els.gdriveRemoteSelect.innerHTML = '';
     if (!data.available) {
+      populateGdriveRemoteSelect(els.gdriveSourceRemoteSelect, []);
+      populateGdriveRemoteSelect(els.gdriveRemoteSelect, []);
       showGdriveBanner('warn', t('gdrive.rcloneMissing'));
       els.gdriveStartBtn.disabled = true;
       els.gdriveConnectBtn.disabled = true;
@@ -3251,24 +3307,77 @@ async function refreshGdriveRemotes() {
     }
     els.gdriveConnectBtn.disabled = false;
     if (!data.remotes || data.remotes.length === 0) {
-      const opt = document.createElement('option');
-      opt.value = '';
-      opt.textContent = '--';
-      els.gdriveRemoteSelect.appendChild(opt);
+      populateGdriveRemoteSelect(els.gdriveSourceRemoteSelect, []);
+      populateGdriveRemoteSelect(els.gdriveRemoteSelect, []);
       els.gdriveStartBtn.disabled = true;
       showGdriveBanner('warn', t('gdrive.noRemotes'));
       return;
     }
-    for (const remote of data.remotes) {
-      const opt = document.createElement('option');
-      opt.value = remote;
-      opt.textContent = `${remote}:`;
-      els.gdriveRemoteSelect.appendChild(opt);
-    }
+    populateGdriveRemoteSelect(els.gdriveSourceRemoteSelect, data.remotes, 0);
+    populateGdriveRemoteSelect(
+      els.gdriveRemoteSelect,
+      data.remotes,
+      data.remotes.length > 1 ? 1 : 0
+    );
     els.gdriveStartBtn.disabled = false;
-    hideGdriveBanner();
+    if (state.gdriveSyncType === 'drive_to_drive' && data.remotes.length < 2) {
+      showGdriveBanner('warn', t('gdrive.needSecondAccountHint'));
+    } else {
+      hideGdriveBanner();
+    }
   } catch (err) {
     showGdriveBanner('err', err.message);
+  }
+}
+
+async function loadGdriveFoldersIntoBox(remoteName, folderPath, targetBox, inputEl, opts = {}) {
+  if (!remoteName) return;
+  targetBox.classList.remove('hidden');
+  targetBox.innerHTML = `<div class="hint-text">${escapeHtml(t('common.preparing'))}</div>`;
+  try {
+    const data = await apiJson('/api/gdrive/folders', {
+      method: 'POST',
+      body: JSON.stringify({
+        remoteName,
+        folderPath,
+        isFolderId: Boolean(opts.isFolderId),
+        sharedWithMe: Boolean(opts.sharedWithMe)
+      })
+    });
+    if (!data.folders || data.folders.length === 0) {
+      targetBox.innerHTML = `<div class="hint-text">${escapeHtml(t('gdrive.noSubfolders'))}</div>`;
+      return;
+    }
+    targetBox.innerHTML = '';
+    const listWrap = document.createElement('div');
+    listWrap.style.display = 'flex';
+    listWrap.style.flexWrap = 'wrap';
+    listWrap.style.gap = '6px';
+    for (const folder of data.folders) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-secondary btn-sm';
+      btn.textContent = `📁 ${folder.name}`;
+      btn.addEventListener('click', () => {
+        const isUrlOrId =
+          Boolean(opts.isFolderId) ||
+          /^https?:\/\//i.test(folderPath || '') ||
+          /^id:/i.test(folderPath || '');
+        if (isUrlOrId && folder.id) {
+          inputEl.value = folder.id;
+          if (opts.isFolderIdCheckbox) opts.isFolderIdCheckbox.checked = true;
+        } else {
+          if (opts.isFolderIdCheckbox) opts.isFolderIdCheckbox.checked = false;
+          const basePath = folderPath ? `${folderPath.replace(/^\/+|\/+$/g, '')}/` : '';
+          inputEl.value = `${basePath}${folder.name}`;
+        }
+        targetBox.classList.add('hidden');
+      });
+      listWrap.appendChild(btn);
+    }
+    targetBox.appendChild(listWrap);
+  } catch (err) {
+    targetBox.innerHTML = `<div class="hint-text" style="color: #f87171;">${escapeHtml(err.message)}</div>`;
   }
 }
 
@@ -3377,6 +3486,33 @@ els.gdriveModal.addEventListener('click', (e) => {
 });
 els.gdriveBrowseBtn.addEventListener('click', () => openFolderModal(els.gdriveLocalFolderInput));
 
+els.gdriveSyncTypeBtns.forEach((btn) => {
+  btn.addEventListener('click', () => setGdriveSyncType(btn.dataset.gdriveSyncType));
+});
+
+els.gdriveBrowseSourceBtn?.addEventListener('click', () => {
+  loadGdriveFoldersIntoBox(
+    els.gdriveSourceRemoteSelect.value,
+    els.gdriveSourceFolderInput.value.trim(),
+    els.gdriveSourceFoldersBox,
+    els.gdriveSourceFolderInput,
+    {
+      isFolderId: els.gdriveSourceIsFolderId.checked,
+      sharedWithMe: els.gdriveSharedWithMe.checked,
+      isFolderIdCheckbox: els.gdriveSourceIsFolderId
+    }
+  );
+});
+
+els.gdriveBrowseDestBtn?.addEventListener('click', () => {
+  loadGdriveFoldersIntoBox(
+    els.gdriveRemoteSelect.value,
+    els.gdriveRemoteFolderInput.value.trim(),
+    els.gdriveDestFoldersBox,
+    els.gdriveRemoteFolderInput
+  );
+});
+
 els.gdriveConnectBtn.addEventListener('click', async () => {
   hideGdriveBanner();
   els.gdriveConnectBtn.disabled = true;
@@ -3384,8 +3520,9 @@ els.gdriveConnectBtn.addEventListener('click', async () => {
   try {
     const res = await apiJson('/api/gdrive/connect', {
       method: 'POST',
-      body: JSON.stringify({ remoteName: 'gdrive' })
+      body: JSON.stringify({ remoteName: els.gdriveNewRemoteNameInput?.value.trim() || '' })
     });
+    if (els.gdriveNewRemoteNameInput) els.gdriveNewRemoteNameInput.value = '';
     await refreshGdriveRemotes();
     showGdriveBanner('ok', t('gdrive.connectOk', { remote: res.remoteName }));
   } catch (err) {
@@ -3400,14 +3537,31 @@ els.gdriveSyncForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   hideGdriveBanner();
   try {
+    const isD2d = state.gdriveSyncType === 'drive_to_drive';
+    const payload = isD2d
+      ? {
+          syncType: 'drive_to_drive',
+          sourceRemoteName: els.gdriveSourceRemoteSelect.value,
+          sourceFolder: els.gdriveSourceFolderInput.value.trim(),
+          sourceIsFolderId: els.gdriveSourceIsFolderId.checked,
+          sharedWithMe: els.gdriveSharedWithMe.checked,
+          remoteName: els.gdriveRemoteSelect.value,
+          remoteFolder: els.gdriveRemoteFolderInput.value.trim(),
+          mode: els.gdriveModeSelect.value,
+          serverSide: els.gdriveServerSide.checked,
+          skipGoogleDocs: els.gdriveSkipGdocs.checked
+        }
+      : {
+          syncType: 'local_to_drive',
+          localFolder: els.gdriveLocalFolderInput.value.trim(),
+          remoteName: els.gdriveRemoteSelect.value,
+          remoteFolder: els.gdriveRemoteFolderInput.value.trim(),
+          mode: els.gdriveModeSelect.value
+        };
+
     const job = await apiJson('/api/gdrive/sync', {
       method: 'POST',
-      body: JSON.stringify({
-        localFolder: els.gdriveLocalFolderInput.value.trim(),
-        remoteName: els.gdriveRemoteSelect.value,
-        remoteFolder: els.gdriveRemoteFolderInput.value.trim(),
-        mode: els.gdriveModeSelect.value
-      })
+      body: JSON.stringify(payload)
     });
     state.activeGdriveJobId = job.id;
     renderGdriveJobState(job);

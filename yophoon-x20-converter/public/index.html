@@ -2118,45 +2118,112 @@
         <div id="gdriveAlertBanner" class="alert-banner hidden" role="status"></div>
 
         <form id="gdriveSyncForm" class="scan-form">
-          <label class="field">
-            <span class="field-label" data-i18n="gdrive.localFolderLabel">Thư mục trên máy tính cần đồng bộ</span>
+          <div class="filter-tabs" role="tablist" style="margin-bottom: 12px;">
+            <button type="button" class="tab-btn active" data-gdrive-sync-type="local_to_drive" data-i18n="gdrive.typeLocalToDrive">
+              Máy tính → Google Drive
+            </button>
+            <button type="button" class="tab-btn" data-gdrive-sync-type="drive_to_drive" data-i18n="gdrive.typeDriveToDrive">
+              Google Drive ↔ Google Drive (2 tài khoản)
+            </button>
+          </div>
+
+          <div class="field" style="margin-bottom: 12px;">
+            <span class="field-label" data-i18n="gdrive.addAccountLabel">Kết nối thêm tài khoản Google Drive (rclone)</span>
             <div class="folder-input-row">
               <input
-                id="gdriveLocalFolderInput"
+                id="gdriveNewRemoteNameInput"
                 type="text"
                 class="text-input"
-                data-i18n-placeholder="gdrive.localFolderPlaceholder"
-                placeholder="Ví dụ: D:\Yophoon_Backup hoặc /home/user/Videos"
+                data-i18n-placeholder="gdrive.newRemotePlaceholder"
+                placeholder="Tên tài khoản (để trống = tự đặt: gdrive, gdrive_2...)"
                 autocomplete="off"
-                required
               />
-              <button type="button" id="gdriveBrowseBtn" class="btn btn-secondary" data-i18n="common.browseFolder">
-                Chọn thư mục...
+              <button type="button" id="gdriveConnectBtn" class="btn btn-secondary btn-sm" data-i18n="gdrive.connectBtn">
+                + Kết nối Google Drive mới
               </button>
             </div>
-          </label>
+          </div>
+
+          <div id="gdriveLocalSourceWrap">
+            <label class="field">
+              <span class="field-label" data-i18n="gdrive.localFolderLabel">Thư mục trên máy tính cần đồng bộ</span>
+              <div class="folder-input-row">
+                <input
+                  id="gdriveLocalFolderInput"
+                  type="text"
+                  class="text-input"
+                  data-i18n-placeholder="gdrive.localFolderPlaceholder"
+                  placeholder="Ví dụ: D:\Yophoon_Backup hoặc /home/user/Videos"
+                  autocomplete="off"
+                />
+                <button type="button" id="gdriveBrowseBtn" class="btn btn-secondary" data-i18n="common.browseFolder">
+                  Chọn thư mục...
+                </button>
+              </div>
+            </label>
+          </div>
+
+          <div id="gdriveRemoteSourceWrap" class="hidden" style="padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px;">
+            <div class="options-grid">
+              <label class="field">
+                <span class="field-label" data-i18n="gdrive.sourceRemoteLabel">Tài khoản nguồn (Drive A)</span>
+                <select id="gdriveSourceRemoteSelect" class="select-input"></select>
+              </label>
+
+              <label class="field">
+                <span class="field-label" data-i18n="gdrive.sourceFolderLabel">Thư mục / Link / Folder ID nguồn (Drive A)</span>
+                <div class="folder-input-row">
+                  <input
+                    id="gdriveSourceFolderInput"
+                    type="text"
+                    class="text-input"
+                    data-i18n-placeholder="gdrive.sourceFolderPlaceholder"
+                    placeholder="VD: Backup/Manga, link drive.google.com/drive/folders/..., hoặc để trống = gốc"
+                    autocomplete="off"
+                  />
+                  <button type="button" id="gdriveBrowseSourceBtn" class="btn btn-secondary btn-sm" data-i18n="gdrive.listFoldersBtn">
+                    Xem thư mục
+                  </button>
+                </div>
+              </label>
+            </div>
+
+            <div class="options-grid" style="margin-top: 8px;">
+              <label class="checkbox-item">
+                <input id="gdriveSourceIsFolderId" type="checkbox" />
+                <span data-i18n="gdrive.sourceIsFolderIdLabel">Giá trị nhập là Folder ID (như SOURCE_FOLDER_ID trong Colab)</span>
+              </label>
+              <label class="checkbox-item">
+                <input id="gdriveSharedWithMe" type="checkbox" />
+                <span data-i18n="gdrive.sharedWithMeLabel">Tìm trong mục "Được chia sẻ với tôi" (Shared with me)</span>
+              </label>
+            </div>
+
+            <div id="gdriveSourceFoldersBox" class="hidden" style="margin-top: 8px; max-height: 140px; overflow-y: auto;"></div>
+          </div>
 
           <div class="options-grid">
             <label class="field">
-              <span class="field-label" data-i18n="gdrive.remoteLabel">Tài khoản Google Drive (rclone remote)</span>
-              <div class="folder-input-row">
-                <select id="gdriveRemoteSelect" class="select-input"></select>
-                <button type="button" id="gdriveConnectBtn" class="btn btn-secondary btn-sm" data-i18n="gdrive.connectBtn">
-                  + Kết nối Google Drive mới
-                </button>
-              </div>
+              <span class="field-label" data-i18n="gdrive.remoteLabel">Tài khoản Google Drive đích (Drive B)</span>
+              <select id="gdriveRemoteSelect" class="select-input"></select>
             </label>
 
             <label class="field">
               <span class="field-label" data-i18n="gdrive.remoteFolderLabel">Thư mục đích trên Google Drive</span>
-              <input
-                id="gdriveRemoteFolderInput"
-                type="text"
-                class="text-input"
-                data-i18n-placeholder="gdrive.remoteFolderPlaceholder"
-                placeholder="Ví dụ: Yophoon_X20/Backup (để trống = thư mục gốc Drive)"
-                autocomplete="off"
-              />
+              <div class="folder-input-row">
+                <input
+                  id="gdriveRemoteFolderInput"
+                  type="text"
+                  class="text-input"
+                  data-i18n-placeholder="gdrive.remoteFolderPlaceholder"
+                  placeholder="Ví dụ: Yophoon_X20/Backup (để trống = thư mục gốc Drive)"
+                  autocomplete="off"
+                />
+                <button type="button" id="gdriveBrowseDestBtn" class="btn btn-secondary btn-sm" data-i18n="gdrive.listFoldersBtn">
+                  Xem thư mục
+                </button>
+              </div>
+              <div id="gdriveDestFoldersBox" class="hidden" style="margin-top: 6px; max-height: 140px; overflow-y: auto;"></div>
             </label>
 
             <label class="field">
@@ -2165,6 +2232,17 @@
                 <option value="copy" data-i18n="gdrive.modeCopy">Sao chép & cập nhật lên Drive (An toàn, không xóa file cũ trên Drive)</option>
                 <option value="sync" data-i18n="gdrive.modeSync">Đồng bộ giống hệt 1-1 (Xóa file thừa trên Drive không có ở máy)</option>
               </select>
+            </label>
+          </div>
+
+          <div id="gdriveD2dOptionsWrap" class="hidden" style="margin-top: 10px;">
+            <label class="checkbox-item">
+              <input id="gdriveServerSide" type="checkbox" />
+              <span data-i18n="gdrive.serverSideLabel">Sao chép trực tiếp trên server Google (nhanh hơn nếu Drive nguồn đã chia sẻ cho Drive đích)</span>
+            </label>
+            <label class="checkbox-item" style="margin-top: 6px;">
+              <input id="gdriveSkipGdocs" type="checkbox" checked />
+              <span data-i18n="gdrive.skipGdocsLabel">Bỏ qua Google Docs / Sheets / Slides (giống script Colab, chỉ sao chép file gốc)</span>
             </label>
           </div>
         </form>

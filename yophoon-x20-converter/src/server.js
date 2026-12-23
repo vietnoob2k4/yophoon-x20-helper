@@ -21,6 +21,7 @@ import { gdriveJobManager } from './gdriveJobs.js';
 import {
   checkRcloneTooling,
   connectGoogleDriveRemote,
+  listRcloneFolders,
   listRcloneRemotes
 } from './gdriveSync.js';
 import { jobManager } from './jobs.js';
@@ -933,13 +934,31 @@ async function handleApi(req, res, urlObj) {
     return sendJson(res, 200, result);
   }
 
+  if (req.method === 'POST' && pathname === '/api/gdrive/folders') {
+    const body = await readJsonBody(req);
+    const result = await listRcloneFolders({
+      remoteName: body.remoteName,
+      folderPath: body.folderPath,
+      isFolderId: body.isFolderId === true,
+      sharedWithMe: body.sharedWithMe === true
+    });
+    return sendJson(res, 200, result);
+  }
+
   if (req.method === 'POST' && pathname === '/api/gdrive/sync') {
     const body = await readJsonBody(req);
     const job = await gdriveJobManager.startJob({
+      syncType: body.syncType,
       localFolder: body.localFolder,
+      sourceRemoteName: body.sourceRemoteName,
+      sourceFolder: body.sourceFolder,
+      sourceIsFolderId: body.sourceIsFolderId === true,
+      sharedWithMe: body.sharedWithMe === true,
       remoteName: body.remoteName,
       remoteFolder: body.remoteFolder,
-      mode: body.mode
+      mode: body.mode,
+      serverSide: body.serverSide === true,
+      skipGoogleDocs: body.skipGoogleDocs === true
     });
     return sendJson(res, 202, job);
   }
