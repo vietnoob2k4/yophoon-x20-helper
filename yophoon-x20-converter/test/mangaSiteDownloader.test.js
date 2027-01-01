@@ -9,6 +9,8 @@ import { promisify } from 'node:util';
 import {
   detectMangaSitePlatform,
   downloadMangaSiteItem,
+  parseHentaivnRealChapterHtml,
+  parseHentaivnRealMangaHtml,
   parseNhatTruyenChapterHtml,
   parseNhatTruyenChapterListApi,
   parseNhatTruyenMangaHtml,
@@ -44,9 +46,11 @@ test('detectMangaSitePlatform and parseSocialUrls support vi-hentai and nhattruy
   assert.equal(detectMangaSitePlatform('https://vi-hentai.moe/truyen/test'), 'vihentai');
   assert.equal(detectMangaSitePlatform('https://vi-hentai.pro/truyen/test/chap-1'), 'vihentai');
   assert.equal(detectMangaSitePlatform('https://nhattruyenqq.com/truyen-tranh/test'), 'nhattruyenqq');
+  assert.equal(detectMangaSitePlatform('https://hentaivnreal.com/truyen/test'), 'hentaivnreal');
 
   assert.equal(detectArchivePlatform('https://vi-hentai.moe/truyen/test'), 'vihentai');
   assert.equal(detectArchivePlatform('https://nhattruyenqq.com/truyen-tranh/test'), 'nhattruyenqq');
+  assert.equal(detectArchivePlatform('https://hentaivnreal.com/truyen/test'), 'hentaivnreal');
   assert.equal(detectSocialPlatform('https://nhattruyenqq.com/truyen-tranh/test'), 'nhattruyenqq');
   assert.equal(detectSocialPlatform('https://vi-hentai.moe/truyen/test'), null);
 
@@ -262,4 +266,48 @@ test('downloadMangaSiteItem downloads all chapters in order and saves every imag
     if (server) await new Promise((resolve) => server.close(resolve));
     await fs.rm(workDir, { recursive: true, force: true });
   }
+});
+
+test('hentaivnreal parsers reverse chapters into reading order and extract manga-images outside scripts', () => {
+  const mangaHtml = `
+    <html>
+      <head><title>Truyện Demo | Hentaivn - HentaivnReal</title></head>
+      <body>
+        <h1>Truyện Demo</h1>
+        <div id="chuong">
+          <table class="listing">
+            <tr><td><a href="/truyen/truyen-demo/chap-2">Chap 2</a></td></tr>
+            <tr><td><a href="/truyen/truyen-demo/chap-1">Chap 1</a></td></tr>
+          </table>
+        </div>
+      </body>
+    </html>
+  `;
+  const parsedManga = parseHentaivnRealMangaHtml(mangaHtml, 'https://hentaivnreal.com/truyen/truyen-demo');
+  assert.equal(parsedManga.title, 'Truyện Demo');
+  assert.deepEqual(
+    parsedManga.chapters.map((c) => c.name),
+    ['Chap 1', 'Chap 2']
+  );
+
+  const chapterHtml = `
+    <html>
+      <head><title>Truyện Demo - Chap 1 | Hentaivn - HentaivnReal</title></head>
+      <body>
+        <img src="https://hentaivnreal.com/logo-hentaivnreal.png" />
+        <img src="https://cdn.hentaivnreal.com/manga-images/abc/0001/1.webp" data-idx="0" />
+        <img src="https://cdn.hentaivnreal.com/manga-images/abc/0001/2.webp" data-idx="1" />
+        <script>var dummy = '<img src="https://cdn.hentaivnreal.com/manga-images/abc/0001/99.webp">';</script>
+      </body>
+    </html>
+  `;
+  const parsedChapter = parseHentaivnRealChapterHtml(
+    chapterHtml,
+    'https://hentaivnreal.com/truyen/truyen-demo/chap-1'
+  );
+  assert.equal(parsedChapter.chapterName, 'Truyện Demo - Chap 1');
+  assert.deepEqual(parsedChapter.pages, [
+    { url: 'https://cdn.hentaivnreal.com/manga-images/abc/0001/1.webp', fallbackUrl: '' },
+    { url: 'https://cdn.hentaivnreal.com/manga-images/abc/0001/2.webp', fallbackUrl: '' }
+  ]);
 });

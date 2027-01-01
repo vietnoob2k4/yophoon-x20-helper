@@ -30,6 +30,9 @@ export function detectMangaSitePlatform(rawUrl) {
   if (host === 'nhattruyenqq.com' || host.endsWith('.nhattruyenqq.com')) {
     return 'nhattruyenqq';
   }
+  if (host === 'hentaivnreal.com' || host.endsWith('.hentaivnreal.com')) {
+    return 'hentaivnreal';
+  }
   return null;
 }
 
@@ -279,6 +282,83 @@ export function parseNhatTruyenChapterHtml(html, baseUrl) {
   return { mangaTitle: mangaTitle || pathParts[1] || 'nhattruyen_manga', chapterName, pages };
 }
 
+export function parseHentaivnRealMangaHtml(html, baseUrl) {
+  const parsedBase = new URL(baseUrl);
+  const pathParts = parsedBase.pathname.split('/').filter(Boolean);
+  const mangaSlug = pathParts[1] || '';
+
+  const h1Match = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+  const pageTitleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const pageTitle = pageTitleMatch ? stripTags(pageTitleMatch[1]).split('| Hentaivn')[0].trim() : '';
+  const title = (h1Match ? stripTags(h1Match[1]) : '') || pageTitle || mangaSlug || 'hentaivnreal_manga';
+
+  const chapters = [];
+  const seen = new Set();
+  const chapterHrefNeedle = mangaSlug ? `/truyen/${mangaSlug}/` : '/truyen/';
+  const tableMatch = html.match(/<table[^>]*class=["'][^"']*listing[^"']*["'][^>]*>([\s\S]*?)<\/table>/i);
+  const scanHtml = tableMatch ? tableMatch[1] : html;
+
+  for (const m of scanHtml.matchAll(/<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+    let absUrl;
+    try {
+      absUrl = new URL(decodeHtmlEntities(m[1]), parsedBase.origin);
+    } catch {
+      continue;
+    }
+    if (!absUrl.pathname.includes(chapterHrefNeedle)) continue;
+    const chapParts = absUrl.pathname.split('/').filter(Boolean);
+    if (chapParts.length < 3) continue;
+    const canonical = absUrl.toString();
+    if (seen.has(canonical)) continue;
+    seen.add(canonical);
+    chapters.push({ url: canonical, name: stripTags(m[2]) || chapParts[2] });
+  }
+
+  // hentaivnreal lists chapters newest-first; reverse to download chap 1 -> latest in order
+  chapters.reverse();
+  return { title, mangaSlug, chapters };
+}
+
+export function parseHentaivnRealChapterHtml(html, baseUrl) {
+  const parsedBase = new URL(baseUrl);
+  const pathParts = parsedBase.pathname.split('/').filter(Boolean);
+  const pageTitleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const titleClean = pageTitleMatch ? stripTags(pageTitleMatch[1]).split('| Hentaivn')[0].trim() : '';
+
+  const stripped = String(html || '').replace(/<script[\s\S]*?<\/script>/gi, '');
+  const pages = [];
+  const seen = new Set();
+
+  for (const m of stripped.matchAll(/<img([^>]+)>/gi)) {
+    const attrs = m[1];
+    const src = getAttr(attrs, 'data-src') || getAttr(attrs, 'data-original') || getAttr(attrs, 'src');
+    if (!src) continue;
+    if (
+      !src.includes('/manga-images/') &&
+      !/(?:^|\s)data-idx\s*=/.test(attrs)
+    ) {
+      continue;
+    }
+    if (/logo|avatar|sample-cover|loading\.gif/i.test(src)) continue;
+
+    let absUrl;
+    try {
+      absUrl = new URL(src, parsedBase.origin).toString();
+    } catch {
+      continue;
+    }
+    if (seen.has(absUrl)) continue;
+    seen.add(absUrl);
+    pages.push({ url: absUrl, fallbackUrl: '' });
+  }
+
+  return {
+    mangaTitle: pathParts[1] || 'hentaivnreal_manga',
+    chapterName: titleClean || pathParts[2] || 'chap-1',
+    pages
+  };
+}
+
 async function fetchViHentaiPage(targetUrl, state, signal) {
   const fetchWithGate = async (urlToFetch) => {
     const headers = state.cookieHeader ? { Cookie: state.cookieHeader } : {};
@@ -451,7 +531,12 @@ export async function downloadMangaSiteItem(item, options = {}, onProgress = nul
   const parsedUrl = new URL(item.url);
   const pathParts = parsedUrl.pathname.split('/').filter(Boolean);
   const context = {
-    toolName: item.platform === 'vihentai' ? 'vi-hentai' : 'nhattruyenqq',
+    toolName:
+      item.platform === 'vihentai'
+        ? 'vi-hentai'
+        : item.platform === 'hentaivnreal'
+          ? 'hentaivnreal'
+          : 'nhattruyenqq',
     downloadedCount: 0,
     maxItems,
     chapterLabel: '',
@@ -520,6 +605,26 @@ export async function downloadMangaSiteItem(item, options = {}, onProgress = nul
         }
       }
     }
+  } else if (item.platform === 'hentaivnreal') {
+    if (pathParts[0] !== 'truyen' || !pathParts[1]) {
+      throw new Error(`Hãy nhập link truyện hoặc link chương của hentaivnreal (vd: https://hentaivnreal.com/truyen/ten-truyen): ${item.url}`);
+    }
+    const isSingleChapter = pathParts.length >= 3;
+    const res = await httpRequest(item.url, {
+      proxyUrl,
+      headers: state.cookieHeader ? { Cookie: state.cookieHeader } : {},
+      signal
+    });
+
+    if (isSingleChapter) {
+      const chParsed = parseHentaivnRealChapterHtml(res.text, item.url);
+      mangaTitle = chParsed.mangaTitle;
+      chapters = [{ url: item.url, name: chParsed.chapterName, pages: chParsed.pages }];
+    } else {
+      const parsed = parseHentaivnRealMangaHtml(res.text, item.url);
+      mangaTitle = parsed.title;
+      chapters = parsed.chapters;
+    }
   } else {
     throw new Error(`Nền tảng manga không được hỗ trợ: ${item.platform}`);
   }
@@ -565,6 +670,15 @@ export async function downloadMangaSiteItem(item, options = {}, onProgress = nul
         const imgUrls = parseViHentaiChapterHtml(chHtml);
         pages = imgUrls.map((u) => ({ url: u, fallbackUrl: '' }));
         referer = new URL(chap.url).origin + '/';
+      } else if (item.platform === 'hentaivnreal') {
+        const chRes = await httpRequest(chap.url, {
+          proxyUrl,
+          headers: state.cookieHeader ? { Cookie: state.cookieHeader } : {},
+          signal
+        });
+        const chParsed = parseHentaivnRealChapterHtml(chRes.text, chap.url);
+        pages = chParsed.pages;
+        referer = `${parsedUrl.origin}/`;
       } else {
         const chRes = await httpRequest(chap.url, {
           proxyUrl,

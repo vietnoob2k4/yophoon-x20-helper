@@ -14,6 +14,7 @@ import { VIDEO_EXTENSIONS, cleanPathInput, ensureDirectory } from './config.js';
 import { cookieTextToNetscapeContent, isNetscapeCookiesText } from './httpClient.js';
 export { isNetscapeCookiesText } from './httpClient.js';
 import { downloadInstagramBulk } from './instagramDownloader.js';
+import { downloadLeakGalleryItem } from './leakgalleryDownloader.js';
 import { detectMangaSitePlatform, downloadMangaSiteItem } from './mangaSiteDownloader.js';
 import { downloadTelegramAccountItem } from './telegramMtproto.js';
 import { detectTelegramPlatform, downloadTelegramItem } from './telegramDownloader.js';
@@ -504,7 +505,7 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
   }
   const outputDir = await ensureDirectory(cleanPathInput(options.outputDir));
 
-  if (item.platform === 'vihentai' || item.platform === 'nhattruyenqq') {
+  if (item.platform === 'vihentai' || item.platform === 'nhattruyenqq' || item.platform === 'hentaivnreal') {
     return downloadMangaSiteItem(item, { ...options, outputDir, proxyUrl }, onProgress, signal);
   }
 
@@ -513,6 +514,7 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
   }
   const mediaType = options.mediaType || SOCIAL_MEDIA_TYPES.BOTH;
   const isTelegram = item.platform === 'telegram';
+  const isLeakGallery = item.platform === 'leakgallery';
 
   const skipDuplicates = options.skipDuplicates !== false;
   const historyPaths = getHistoryPaths(options.historyDir);
@@ -522,7 +524,7 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
   // so gallery-dl extractors (e.g. X/Twitter) read them into extractor.cookies properly.
   let tempCookieFile = null;
   let effectiveOptions = { ...options };
-  if (!isTelegram && options.cookieMode === 'browser' && options.cookieBrowser) {
+  if (!isTelegram && !isLeakGallery && options.cookieMode === 'browser' && options.cookieBrowser) {
     onProgress?.({
       tool: 'cookies',
       downloadedCount: 0,
@@ -538,7 +540,7 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
     if (extracted.warning) {
       onProgress?.({ tool: 'cookies', downloadedCount: 0, lastMessage: extracted.warning.slice(0, 140) });
     }
-  } else if (!isTelegram && options.cookieMode === 'paste' && options.cookieText) {
+  } else if (!isTelegram && !isLeakGallery && options.cookieMode === 'paste' && options.cookieText) {
     const netscapeContent = cookieTextToNetscapeContent(options.cookieText, item.url, item.platform);
     if (netscapeContent) {
       tempCookieFile = path.join(os.tmpdir(), `yophoon-cookies-${crypto.randomUUID()}.txt`);
@@ -553,22 +555,11 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
 
   let bin = null;
   let args = null;
-  let toolName = isTelegram ? 'telegram-web' : '';
+  let toolName = isTelegram ? 'telegram-web' : isLeakGallery ? 'leakgallery' : '';
 
-  if (!isTelegram) {
+  if (!isTelegram && !isLeakGallery) {
     const tooling = await checkSocialTooling();
-    if (item.platform === 'leakgallery') {
-      if (!tooling.galleryDl.available) {
-        if (tempCookieFile) await fs.unlink(tempCookieFile).catch(() => {});
-        throw new Error('Chưa cài đặt gallery-dl. Vui lòng cài gallery-dl (hoặc chạy lại ./start.sh).');
-      }
-      toolName = 'gallery-dl';
-      bin = GALLERYDL_BIN;
-      args = buildGalleryDlArgs(item.url, {
-        ...effectiveOptions,
-        ...(skipDuplicates ? { downloadArchiveFile: historyPaths.galleryDlArchive } : {})
-      });
-    } else if (
+    if (
       item.platform === 'youtube' ||
       mediaType === SOCIAL_MEDIA_TYPES.VIDEO ||
       mediaType === SOCIAL_MEDIA_TYPES.AUDIO
@@ -670,6 +661,21 @@ export async function downloadSocialItem(item, options, onProgress = null, signa
       });
       toolName = tgResult.tool;
       downloadedCount = tgResult.downloadedCount;
+    } else if (isLeakGallery) {
+      const lgResult = await downloadLeakGalleryItem(item, {
+        outputDir,
+        proxyUrl,
+        mediaType,
+        maxItems: Number(options.maxItems) || 0,
+        downloadedImagePaths,
+        downloadedVideoPaths,
+        skipDuplicates,
+        historyDir: options.historyDir,
+        onProgress,
+        signal
+      });
+      toolName = lgResult.tool;
+      downloadedCount = lgResult.downloadedCount;
     } else {
       await runProcess(
         bin,

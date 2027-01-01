@@ -2596,7 +2596,7 @@ function renderSocialJobState(job) {
     });
     showSocialBanner('warn', t('social.jobFailedBanner', { failed: job.failedCount }));
   }
-  if (finished && typeof loadFailedDownloads === 'function') void loadFailedDownloads();
+  if (!isRunning && typeof loadFailedDownloads === 'function') void loadFailedDownloads();
 
   els.socialJobItemsList.innerHTML = job.items
     .map((item) => {
@@ -3065,7 +3065,7 @@ function renderVaultJobState(job) {
     });
     showVaultBanner('warn', t('social.jobFailedBanner', { failed: job.failedCount }));
   }
-  if (finished && typeof loadFailedDownloads === 'function') void loadFailedDownloads();
+  if (!isRunning && typeof loadFailedDownloads === 'function') void loadFailedDownloads();
 
   els.vaultJobItemsList.innerHTML = job.items
     .map((item) => {
@@ -4853,9 +4853,9 @@ const FEATURE_CATALOG = [
   {
     id: 'vault',
     title: () => t('tabs.vault'),
-    desc: () => 'Tải toàn bộ trang: LeakGallery, Rule34, Pawchive, IMHentai, Vi-Hentai, NhatTruyenQQ',
+    desc: () => 'Tải toàn bộ trang: LeakGallery, Rule34, Pawchive, IMHentai, Vi-Hentai, HentaiVNReal, NhatTruyenQQ',
     tag: () => t('search.tagTab'),
-    keywords: 'vault leakgallery rule34 r34 pawchive imhentai vihentai vi-hentai nhattruyenqq',
+    keywords: 'vault leakgallery rule34 r34 pawchive imhentai vihentai vi-hentai hentaivnreal nhattruyenqq',
     hidden: () => !state.vaultUnlocked,
     run: () => {
       if (state.deviceId === 'printer') selectDevice('x20');
